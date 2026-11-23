@@ -1,0 +1,1282 @@
+// ============================================================
+// Sulyap front end (mock data only, no backend yet)
+//
+// Sections:
+//   1. Constants and mock data   (users, payments, tickets)
+//   2. App state
+//   3. Small helpers             (toast, modal, form fields...)
+//   4. Rendering shell           (sidebar + page switching)
+//   5. Auth                      (log in, sign up)
+//   6. Profile and matches
+//   7. Tickets, finances, premium
+//   8. Admin dashboard
+//
+// When you add a real backend, replace the `users`, `payments`
+// and `tickets` arrays with API calls.
+// ============================================================
+
+"use strict";
+
+
+// ============================================================
+// 1. CONSTANTS AND MOCK DATA
+// ============================================================
+
+// Dropdown choices
+const ORIENTATIONS = ['Straight', 'Gay', 'Lesbian', 'Bisexual', 'Pansexual'];
+const SCHOOLS = ['DLSU', 'ADMU', 'UP', 'UST'];
+const SPORTS = ['Pickleball', 'Basketball', 'Volleyball', 'Badminton', 'Swimming'];
+const HOBBIES = ['Shopping', 'Gaming', 'Reading', 'Cooking', 'Travel'];
+const FAMILY_PREFS = ['Fur Parent', 'Wants Kids', 'No Kids', 'Open'];
+const GOALS = ['Long-term', 'Short-term', 'Friendship', 'Unsure'];
+const PAYMENT_METHODS = ['Visa', 'Mastercard', 'Gcash', 'Maya', 'Bank Transfer'];
+const REPORT_CATEGORIES = ['Harassment', 'Fake Profile', 'Inappropriate Content', 'Spam', 'Other'];
+
+const PREMIUM_PRICE = 759;
+const BASIC_MATCH_LIMIT = 3;
+const TODAY = '2026-11-22';
+
+// Fixed options used by the admin "Update" form
+const FIELD_OPTIONS = {
+  orientation: ORIENTATIONS,
+  prefSchool: SCHOOLS,
+  sport: SPORTS,
+  hobby: HOBBIES,
+  family: FAMILY_PREFS,
+  goal: GOALS,
+  method: PAYMENT_METHODS,
+  category: REPORT_CATEGORIES,
+  accountStatus: ['Active', 'Suspended', 'Banned'],
+  access: ['User', 'Admin'],
+  action: ['Pending', 'Warning', 'Suspended', 'Dismissed', 'Banned'],
+};
+
+// Builds one user object. Argument order matches the seed rows below.
+function makeUser(id, name, birthYear, gender, school, email,
+                  orientation, prefSchool, sport, hobby, family, goal,
+                  isPremium = false, access = 'User') {
+  return {
+    id, name, birthYear, gender, school, email,
+    orientation, prefSchool, sport, hobby, family, goal,
+    isPremium, access,
+    accountStatus: 'Active',
+  };
+}
+
+let lastId = 1234560;
+function nextId() {
+  lastId += 1;
+  return lastId;
+}
+
+// id, name, year, gender, school, email, orientation, prefSchool, sport, hobby, family, goal, premium?, access?
+const users = [
+  makeUser(10000001, 'DLSUbae', 2007, 'F', 'DLSU', 'you@dlsu.edu.ph', 'Straight', 'DLSU', 'Pickleball', 'Shopping', 'Fur Parent', 'Long-term'),
+  makeUser(10000002, 'rizzzal', 2007, 'M', 'DLSU', 'rizzal@dlsu.edu.ph', 'Straight', 'DLSU', 'Pickleball', 'Shopping', 'Fur Parent', 'Long-term', true),
+  makeUser(10000003, 'typeKita', 2006, 'M', 'ADMU', 'tk@ateneo.edu', 'Straight', 'DLSU', 'Basketball', 'Shopping', 'Open', 'Long-term'),
+  makeUser(10000004, 'unilove', 2007, 'M', 'DLSU', 'uni@dlsu.edu.ph', 'Straight', 'ADMU', 'Pickleball', 'Gaming', 'Fur Parent', 'Short-term', true),
+  makeUser(1005, 'sulyAPP', 2005, 'M', 'UP', 'suly@up.edu.ph', 'Bisexual', 'DLSU', 'Volleyball', 'Reading', 'No Kids', 'Friendship'),
+  makeUser(1006, 'sir OLI <3333', 2006, 'M', 'ADMU', 'oli@ateneo.edu', 'Straight', 'DLSU', 'Swimming', 'Travel', 'Wants Kids', 'Unsure'),
+  makeUser(1007, 'big4onle', 2005, 'M', 'UST', 'big4@ust.edu.ph', 'Straight', 'UP', 'Badminton', 'Cooking', 'Open', 'Short-term'),
+  makeUser(1008, 'rizzearch', 2006, 'M', 'DLSU', 'rz@dlsu.edu.ph', 'Straight', 'DLSU', 'Pickleball', 'Gaming', 'Fur Parent', 'Long-term'),
+  makeUser(1, 'Admin Bea', 2000, 'F', 'DLSU', 'admin@sulyap.ph', 'Straight', 'DLSU', 'Swimming', 'Reading', 'Open', 'Unsure', true, 'Admin'),
+];
+
+const payments = [
+  { id: nextId(), userId: 1002, amount: 759, method: 'Gcash', status: 'Paid', purpose: 'Premium', date: '2026-11-03' },
+  { id: nextId(), userId: 1004, amount: 759, method: 'Visa', status: 'Paid', purpose: 'Premium', date: '2026-11-12' },
+  { id: nextId(), userId: 1005, amount: 759, method: 'Maya', status: 'Pending', purpose: 'Premium', date: '2026-11-18' },
+  { id: nextId(), userId: 1007, amount: 759, method: 'Bank Transfer', status: 'Failed', purpose: 'Premium', date: '2026-10-27' },
+  { id: nextId(), userId: 1001, amount: 759, method: 'Mastercard', status: 'Refunded', purpose: 'Premium', date: '2026-10-05' },
+];
+
+const tickets = [
+  { id: nextId(), reporterId: 1001, reportedId: 1006, category: 'Harassment', reason: 'Sent unwanted messages after I unmatched.', status: 'Open', action: 'Pending', date: '2026-11-20' },
+  { id: nextId(), reporterId: 1004, reportedId: 1007, category: 'Fake Profile', reason: 'Photos look stolen from another account.', status: 'Resolved', action: 'Suspended', date: '2026-11-09' },
+  { id: nextId(), reporterId: 1003, reportedId: 1005, category: 'Spam', reason: 'Keeps promoting an external page.', status: 'Resolved', action: 'Warning', date: '2026-10-30' },
+];
+
+
+// ============================================================
+// 2. APP STATE
+// ============================================================
+
+const state = {
+  user: null,              // the logged-in user object
+  page: 'home',            // home | matches | tickets | finances | premium | admin
+  authMode: 'login',       // login | signup1 | signup2
+  signupDraft: {},         // step 1 answers while signing up
+  matches: null,           // null until "Generate matches" is clicked
+  matchYearFilter: '',
+  payMethod: 'Gcash',
+  adminTab: 'profiles',
+  adminFilters: {},        // { tabName: { column: value } }
+  reportMonth: '2026-11',
+  incidentFilter: { year: '', month: '', day: '' },
+};
+
+
+// ============================================================
+// 3. SMALL HELPERS
+// ============================================================
+
+const $ = (selector) => document.querySelector(selector);
+const valueOf = (id) => document.getElementById(id).value;
+const nameOf = (userId) => (users.find((u) => u.id === userId) || { name: 'deleted user' }).name;
+
+// Stops user-typed text from being read as HTML (e.g. the name "sir OLI <3333")
+function escapeHtml(text) {
+  const replacements = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' };
+  return String(text).replace(/[&<>"]/g, (char) => replacements[char]);
+}
+
+// Simple 24x24 line icons for the sidebar
+const ICON_PATHS = {
+  home: 'M3 11l9-8 9 8v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z',
+  heart: 'M12 21s-7-4.5-9.5-9A5.5 5.5 0 0 1 12 6a5.5 5.5 0 0 1 9.5 6c-2.5 4.5-9.5 9-9.5 9z',
+  ticket: 'M3 8a2 2 0 0 0 0 8v2h18v-2a2 2 0 0 1 0-8V6H3zM13 6v12',
+  wallet: 'M3 7h16a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM3 7l12-3v3M17 14h2',
+  shield: 'M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z',
+};
+
+function icon(name) {
+  return `<svg viewBox="0 0 24 24"><path d="${ICON_PATHS[name]}"/></svg>`;
+}
+
+const LOGO_HTML = `
+  <div class="logo">
+    <img src="CCINFOM LOGO.svg" alt="Sulyap">
+  </div>`;
+
+// Small message at the bottom of the screen
+function toast(message) {
+  const el = document.createElement('div');
+  el.className = 'toast';
+  el.textContent = message;
+  document.body.appendChild(el);
+  setTimeout(() => el.remove(), 3000);
+}
+
+// Pop-up window. Clicking the dark backdrop closes it.
+function openModal(html, extraClass = '') {
+  closeModal();
+  const overlay = document.createElement('div');
+  overlay.className = 'ov';
+  overlay.id = 'ov';
+  overlay.onclick = (event) => {
+    if (event.target === overlay) closeModal();
+  };
+  overlay.innerHTML = `<div class="md ${extraClass}">${html}</div>`;
+  document.body.appendChild(overlay);
+}
+
+function closeModal() {
+  const overlay = $('#ov');
+  if (overlay) overlay.remove();
+}
+
+// Form inputs
+function textField(label, id, type = 'text', value = '') {
+  return `
+    <label class="f">
+      <span>${label}</span>
+      <input id="${id}" type="${type}" value="${escapeHtml(value)}">
+    </label>`;
+}
+
+function selectField(label, id, options, selected) {
+  const optionTags = options
+    .map((opt) => `<option ${opt === selected ? 'selected' : ''}>${escapeHtml(opt)}</option>`)
+    .join('');
+  return `
+    <label class="f">
+      <span>${label}</span>
+      <select id="${id}">${optionTags}</select>
+    </label>`;
+}
+
+// Colored circle with the first letter of the name
+function avatar(user, sizeClass = '') {
+  const hue = (user.id * 47) % 360;
+  return `
+    <div class="av ${sizeClass}" style="background:linear-gradient(135deg,hsl(${hue} 90% 62%),var(--pk))">
+      ${escapeHtml(user.name[0].toUpperCase())}
+    </div>`;
+}
+
+// "F · 2007 · DLSU"
+function metaLine(user) {
+  return `${user.gender} · ${user.birthYear} · ${user.school}`;
+}
+
+// Which badge color to use for a status word
+function statusClass(status) {
+  const classes = {
+    Paid: 'ok', Resolved: 'ok', Active: 'ok',
+    Open: 'warn', Pending: 'warn', Refunded: 'warn',
+    Failed: 'err', Banned: 'err', Suspended: 'err',
+  };
+  return classes[status] || '';
+}
+
+// Compatibility score from 1 to 5 based on how many interests line up
+function computeScore(me, other) {
+  const checks = [
+    other.school === me.prefSchool,
+    me.school === other.prefSchool,
+    me.sport === other.sport,
+    me.hobby === other.hobby,
+    me.family === other.family,
+    me.goal === other.goal,
+  ];
+  const hits = checks.filter(Boolean).length;
+  const raw = Math.round(1 + 0.8 * hits * 1.2);
+  return Math.max(1, Math.min(5, raw));
+}
+
+// ---------- Light / dark mode ----------
+// The site follows the device setting until the user flips the switch.
+// Their choice is saved in the browser and sets data-theme on <html>.
+function currentTheme() {
+  const chosen = document.documentElement.dataset.theme;
+  if (chosen) return chosen;
+  return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+}
+
+function setTheme(theme) {
+  document.documentElement.dataset.theme = theme;
+  try {
+    localStorage.setItem('theme', theme);
+  } catch (error) {
+    // Storage can be blocked. The switch still works for this visit.
+  }
+  document.querySelectorAll('.theme-row').forEach((row) => {
+    row.classList.toggle('on', theme === 'light');
+    row.setAttribute('aria-pressed', theme === 'light');
+  });
+}
+
+// Switches theme with a wipe: the new theme slides in over the old one.
+// Going to light wipes left to right, going to dark wipes right to left.
+// Browsers without View Transitions (or with reduced motion on) just switch instantly.
+function toggleTheme() {
+  const nextTheme = currentTheme() === 'light' ? 'dark' : 'light';
+  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  if (!document.startViewTransition || reduceMotion) {
+    setTheme(nextTheme);
+    return;
+  }
+
+  const hiddenStart = nextTheme === 'light' ? 'inset(0 100% 0 0)' : 'inset(0 0 0 100%)';
+  const transition = document.startViewTransition(() => setTheme(nextTheme));
+
+  transition.ready.then(() => {
+    document.documentElement.animate(
+      { clipPath: [hiddenStart, 'inset(0 0 0 0)'] },
+      {
+        duration: 800,
+        easing: 'cubic-bezier(.65, 0, .35, 1)',
+        pseudoElement: '::view-transition-new(root)',
+      }
+    );
+  });
+}
+
+function loadSavedTheme() {
+  try {
+    const saved = localStorage.getItem('theme');
+    if (saved) document.documentElement.dataset.theme = saved;
+  } catch (error) {
+    // No saved theme available. Fall back to the device setting.
+  }
+}
+
+// The switch itself. On = light mode.
+function themeSwitch() {
+  const isLight = currentTheme() === 'light';
+  return `
+    <button class="theme-row ${isLight ? 'on' : ''}" onclick="toggleTheme()"
+            aria-pressed="${isLight}" title="Light mode">
+      <span class="lbl">Light mode</span>
+      <span class="track"><span class="knob"></span></span>
+    </button>`;
+}
+
+// Heart confetti when someone buys Premium
+function launchConfetti() {
+  const emojis = ['💗', '💖', '✨', '💘'];
+  for (let i = 0; i < 40; i++) {
+    const piece = document.createElement('div');
+    piece.className = 'cf';
+    piece.textContent = emojis[i % emojis.length];
+    piece.style.left = `${Math.random() * 100}%`;
+    piece.style.fontSize = `${16 + Math.random() * 24}px`;
+    piece.style.animationDelay = `${Math.random() * 0.6}s`;
+    document.body.appendChild(piece);
+    setTimeout(() => piece.remove(), 3200);
+  }
+}
+
+
+// ============================================================
+// 4. RENDERING SHELL
+// ============================================================
+
+const NAV_ITEMS = [
+  { page: 'home', icon: 'home', label: 'Profile' },
+  { page: 'matches', icon: 'heart', label: 'Matches' },
+  { page: 'tickets', icon: 'ticket', label: 'Tickets' },
+  { page: 'finances', icon: 'wallet', label: 'Finances' },
+  { page: 'admin', icon: 'shield', label: 'Dashboard' },
+];
+
+// Draws the whole screen. Call this again after any state change.
+function render() {
+  if (!state.user) {
+    renderAuth();
+    return;
+  }
+
+  const me = state.user;
+  const isAdmin = me.access === 'Admin';
+
+  // Admins only see Profile + Admin. Regular users never see Admin.
+  const navItems = NAV_ITEMS.filter((item) => {
+    return isAdmin ? ['home', 'admin'].includes(item.page) : item.page !== 'admin';
+  });
+
+  const navButtons = navItems.map((item) => `
+    <button class="nav ${state.page === item.page ? 'on' : ''}" onclick="goTo('${item.page}')">
+      ${icon(item.icon)}<span>${item.label}</span>
+    </button>`).join('');
+
+  const premiumButton = (!me.isPremium && !isAdmin)
+    ? `<button class="cta" style="margin:10px 6px" onclick="goTo('premium')">Go Premium</button>`
+    : '';
+
+  const planLabel = isAdmin ? 'Admin' : (me.isPremium ? 'Premium' : 'Basic');
+
+  $('#root').innerHTML = `
+    <div class="app">
+      <aside class="side">
+        ${LOGO_HTML}
+        ${navButtons}
+        ${premiumButton}
+        ${themeSwitch()}
+        <button class="chip-me" onclick="openAccountMenu()">
+          ${avatar(me)}
+          <div>
+            <b>${escapeHtml(me.name)}</b>
+            <div class="mut" style="font-size:13px">${planLabel}</div>
+          </div>
+        </button>
+      </aside>
+
+      <main class="main" id="main">
+        <div class="view">${renderCurrentPage()}</div>
+      </main>
+
+      <aside class="right">${renderRightColumn()}</aside>
+    </div>`;
+}
+
+function renderCurrentPage() {
+  const pages = {
+    home: renderHome,
+    matches: renderMatches,
+    tickets: renderTickets,
+    finances: renderFinances,
+    premium: renderPremium,
+    admin: renderAdmin,
+  };
+  return pages[state.page]();
+}
+
+function goTo(page) {
+  state.page = page;
+  render();
+  window.scrollTo(0, 0);
+}
+
+function renderRightColumn() {
+  const me = state.user;
+  const showUpsell = !me.isPremium && me.access !== 'Admin';
+
+  const upsell = showUpsell ? `
+    <div class="card" style="--i:0">
+      <h3 style="margin:0 0 6px">Go Premium</h3>
+      <div class="mut">Unlimited matches, see who liked you and get seen first.</div>
+      <div class="price" style="font-size:30px">₱${PREMIUM_PRICE}</div>
+      <button class="cta" onclick="goTo('premium')">Upgrade for life</button>
+    </div>` : '';
+
+  return `
+    ${upsell}
+    <div class="card" style="--i:1">
+      <h3 style="margin:0 0 6px">How matching works</h3>
+      <div class="mut">
+        We compare school preferences, sport, hobby, family plans and relationship goals,
+        then score every profile out of 5. Basic accounts see the top ${BASIC_MATCH_LIMIT} matches.
+      </div>
+    </div>`;
+}
+
+// Small menu opened from the name chip at the bottom of the sidebar
+function openAccountMenu() {
+  openModal(`
+    <h3>${escapeHtml(state.user.name)}</h3>
+    <div class="acts" style="justify-content:stretch;flex-direction:column">
+      <button class="ghost" onclick="openPasswordModal()">Change password</button>
+      <button class="ghost" onclick="openInterestsModal()">Update interests</button>
+      <button class="ghost bad" onclick="logOut()">Log out</button>
+    </div>`);
+}
+
+function logOut() {
+  closeModal();
+  state.user = null;
+  state.authMode = 'login';
+  render();
+}
+
+
+// ============================================================
+// 5. AUTH (log in + 2-step sign up)
+// ============================================================
+
+function renderAuth() {
+  // Floating hearts in the pink panel
+  let hearts = '';
+  for (let i = 0; i < 16; i++) {
+    const size = 20 + Math.random() * 50;
+    const left = Math.random() * 100;
+    const duration = 8 + Math.random() * 10;
+    const delay = Math.random() * 14;
+    hearts += `
+      <svg class="hh" viewBox="0 0 24 24" width="${size}"
+           style="left:${left}%;animation-duration:${duration}s;animation-delay:-${delay}s;fill:#fff">
+        <path d="${ICON_PATHS.heart}"/>
+      </svg>`;
+  }
+
+  $('#root').innerHTML = `
+    <div class="auth">
+      <div class="hero">
+        ${hearts}
+        ${LOGO_HTML}
+        <h1>meet your<br>no. 1</h1>
+        <p>A campus-first dating app for DLSU, ADMU and beyond.
+           Share your interests and find people who actually get you.</p>
+      </div>
+      <div class="panel">
+        ${themeSwitch()}
+        <div class="box">${renderAuthForm()}</div>
+      </div>
+    </div>`;
+}
+
+function setAuthMode(mode) {
+  state.authMode = mode;
+  renderAuth();
+}
+
+function renderAuthForm() {
+  const draft = state.signupDraft;
+
+  if (state.authMode === 'login') {
+    return `
+      <h2>Log in</h2>
+      <p class="mut">Welcome back to Sulyap.</p>
+      ${textField('Email', 'email', 'email')}
+      ${textField('Password', 'password', 'password')}
+      <button class="cta" onclick="handleLogin()">Log in</button>
+      <p class="mut">No account? <button class="lnk" onclick="setAuthMode('signup1')">Create a new account</button></p>
+      <p class="mut" style="font-size:13px">
+        Demo: you@dlsu.edu.ph (user) or admin@sulyap.ph (admin), any password.
+      </p>`;
+  }
+
+  if (state.authMode === 'signup1') {
+    return `
+      <h2>Join Sulyap</h2>
+      <p class="mut">Step 1 of 2: your account</p>
+      ${textField('Email', 'email', 'email', draft.email || '')}
+      ${textField('Password', 'password', 'password')}
+      ${textField('Display name', 'displayName', 'text', draft.name || '')}
+      <div class="g2">
+        ${textField('Birth year', 'birthYear', 'number', draft.birthYear || 2005)}
+        ${selectField('Gender', 'gender', ['F', 'M', 'X'], draft.gender)}
+      </div>
+      ${selectField('School', 'school', SCHOOLS, draft.school)}
+      <label style="display:flex;gap:8px;margin-bottom:12px">
+        <input type="checkbox" id="asAdmin" ${draft.asAdmin ? 'checked' : ''}> Sign up as admin
+      </label>
+      <button class="cta" onclick="handleSignupStep1()">Continue</button>
+      <p class="mut">Have an account? <button class="lnk" onclick="setAuthMode('login')">Log in</button></p>`;
+  }
+
+  // signup2
+  return `
+    <h2>Select your interests</h2>
+    <p class="mut">Step 2 of 2: this powers your matches.</p>
+    <div class="g2">
+      ${selectField('Sexual orientation', 'orientation', ORIENTATIONS)}
+      ${selectField('Preferred school', 'prefSchool', SCHOOLS)}
+      ${selectField('Main sport', 'sport', SPORTS)}
+      ${selectField('Main hobby', 'hobby', HOBBIES)}
+      ${selectField('Family preferences', 'family', FAMILY_PREFS)}
+      ${selectField('Relationship goals', 'goal', GOALS)}
+    </div>
+    <button class="cta" onclick="handleSignupDone()">Create account</button>
+    <p><button class="lnk" onclick="setAuthMode('signup1')">Back</button></p>`;
+}
+
+function handleLogin() {
+  const email = valueOf('email').trim().toLowerCase();
+  const found = users.find((u) => u.email === email);
+
+  // Mock login: any non-empty password works
+  if (!found || !valueOf('password')) {
+    toast('Check your email and password');
+    return;
+  }
+  if (found.accountStatus !== 'Active') {
+    toast(`This account is ${found.accountStatus.toLowerCase()}`);
+    return;
+  }
+
+  state.user = found;
+  state.page = found.access === 'Admin' ? 'admin' : 'home';
+  render();
+}
+
+function handleSignupStep1() {
+  const email = valueOf('email').trim().toLowerCase();
+  const name = valueOf('displayName').trim();
+
+  if (!email.includes('@') || valueOf('password').length < 6 || !name) {
+    toast('Add a valid email, a 6+ character password and a name');
+    return;
+  }
+  if (users.some((u) => u.email === email)) {
+    toast('That email is already registered');
+    return;
+  }
+
+  state.signupDraft = {
+    email,
+    name,
+    birthYear: Number(valueOf('birthYear')),
+    gender: valueOf('gender'),
+    school: valueOf('school'),
+    asAdmin: $('#asAdmin').checked,
+  };
+  setAuthMode('signup2');
+}
+
+function handleSignupDone() {
+  const d = state.signupDraft;
+  const newUser = makeUser(
+    Date.now() % 100000 + 2000, d.name, d.birthYear, d.gender, d.school, d.email,
+    valueOf('orientation'), valueOf('prefSchool'), valueOf('sport'),
+    valueOf('hobby'), valueOf('family'), valueOf('goal'),
+    false, d.asAdmin ? 'Admin' : 'User'
+  );
+
+  users.push(newUser);
+  state.user = newUser;
+  state.matches = null;
+  state.page = d.asAdmin ? 'admin' : 'home';
+  render();
+  toast('Welcome to Sulyap');
+}
+
+
+// ============================================================
+// 6. PROFILE AND MATCHES
+// ============================================================
+
+// Profile header card. `isOwn` decides which buttons show.
+function renderProfileCard(user, isOwn) {
+  const tags = [
+    user.orientation,
+    `${user.prefSchool} preferred`,
+    user.sport,
+    user.hobby,
+    user.family,
+    user.goal,
+  ].map((tag) => `<span class="tag">${escapeHtml(tag)}</span>`).join('');
+
+  const badgeText = user.access === 'Admin' ? 'Admin' : (user.isPremium ? 'Premium' : 'Basic');
+
+  const buttons = isOwn
+    ? `<button class="ghost" onclick="openInterestsModal()">Update interests</button>
+       <button class="ghost" onclick="openPasswordModal()">Change password</button>`
+    : `<button class="ghost bad" onclick="openReportModal(${user.id})">Report</button>`;
+
+  return `
+    <div class="cover"></div>
+    <div class="prof">
+      <div class="row">
+        ${avatar(user, 'lg')}
+        <div class="acts">${buttons}</div>
+      </div>
+      <h3>
+        ${escapeHtml(user.name)}
+        <span class="badge ${user.isPremium ? 'pm' : ''}">${badgeText}</span>
+      </h3>
+      <div class="mut">${metaLine(user)}</div>
+      <div class="tags">${tags}</div>
+    </div>`;
+}
+
+function renderHome() {
+  const me = state.user;
+  const topThree = state.matches ? state.matches.slice(0, BASIC_MATCH_LIMIT) : null;
+
+  const matchRows = topThree
+    ? topThree.map((match, index) => renderMatchRow(match, index, index + 1)).join('')
+    : `<div class="empty"><div class="big">💘</div><p>Please generate matches first.</p></div>`;
+
+  const upsell = me.isPremium ? '' : `
+    <div class="card pr">
+      <div>
+        <b>Basic shows ${BASIC_MATCH_LIMIT} matches.</b>
+        <div class="mut">Go Premium for unlimited matches.</div>
+      </div>
+      <button class="cta" onclick="goTo('premium')">Go Premium</button>
+    </div>`;
+
+  return `
+    <div class="head"><h2>Your profile</h2></div>
+    ${renderProfileCard(me, true)}
+    <div class="head" style="position:static">
+      <h2 style="font-size:17px">Top matches</h2>
+      <button class="cta" onclick="generateMatches()">Generate matches</button>
+    </div>
+    ${matchRows}
+    ${upsell}`;
+}
+
+// Scores every eligible user against the current user, best first
+function generateMatches() {
+  const me = state.user;
+
+  state.matches = users
+    .filter((other) => other.id !== me.id && other.access === 'User' && other.accountStatus === 'Active')
+    .map((other) => ({ ...other, score: computeScore(me, other) }))
+    .sort((a, b) => b.score - a.score);
+
+  toast('Matches ready');
+  render();
+}
+
+function renderMatchRow(match, animationIndex, rank) {
+  return `
+    <div class="item" style="--i:${animationIndex}" onclick="openProfileModal(${match.id})">
+      <div class="rk">${rank}</div>
+      ${avatar(match)}
+      <div class="grow">
+        <b>${escapeHtml(match.name)}</b> <span class="mut">${metaLine(match)}</span>
+        <div class="bar" style="--w:${match.score * 20}%"><i></i></div>
+      </div>
+      <b>${match.score}/5</b>
+    </div>`;
+}
+
+function renderMatches() {
+  const me = state.user;
+  const header = `
+    <div class="head">
+      <h2>Matches</h2>
+      <button class="cta" onclick="generateMatches()">Generate matches</button>
+    </div>`;
+
+  if (!state.matches) {
+    return `${header}<div class="empty"><div class="big">💘</div><p>Please generate matches first.</p></div>`;
+  }
+
+  // Year filter options come from whoever is in the match list
+  const years = [...new Set(state.matches.map((m) => m.birthYear))].sort();
+  const yearOptions = years
+    .map((y) => `<option ${String(y) === String(state.matchYearFilter) ? 'selected' : ''}>${y}</option>`)
+    .join('');
+
+  // Basic accounts only see the top few. Rank always uses the full list.
+  const limit = me.isPremium ? state.matches.length : BASIC_MATCH_LIMIT;
+  const visible = state.matches
+    .filter((m) => !state.matchYearFilter || String(m.birthYear) === String(state.matchYearFilter))
+    .slice(0, limit);
+
+  const rows = visible.map((match, index) => {
+    const rank = state.matches.findIndex((m) => m.id === match.id) + 1;
+    return renderMatchRow(match, index, rank);
+  }).join('');
+
+  const upsell = me.isPremium ? '' : `
+    <div class="card pr">
+      <div>
+        <b>Want more than ${BASIC_MATCH_LIMIT}?</b>
+        <div class="mut">Premium unlocks every match.</div>
+      </div>
+      <button class="cta" onclick="goTo('premium')">Go Premium</button>
+    </div>`;
+
+  return `
+    ${header}
+    <div class="fil">
+      <select onchange="state.matchYearFilter = this.value; render()">
+        <option value="">Filter by year</option>
+        ${yearOptions}
+      </select>
+      <span class="mut" style="align-self:center">Rank · Name · Score</span>
+    </div>
+    ${rows || '<div class="empty">No matches for this year.</div>'}
+    ${upsell}`;
+}
+
+// View another user's profile (only reachable from the match list)
+function openProfileModal(userId) {
+  const user = users.find((u) => u.id === userId);
+  openModal(`
+    ${renderProfileCard(user, false)}
+    <div class="acts" style="padding:0 18px 18px">
+      <button class="ghost" onclick="closeModal()">Close</button>
+    </div>`, 'wide');
+}
+
+function openReportModal(userId) {
+  const user = users.find((u) => u.id === userId);
+  openModal(`
+    <h3>Report ${escapeHtml(user.name)}?</h3>
+    ${selectField('Category', 'reportCategory', REPORT_CATEGORIES)}
+    <label class="f">
+      <span>Details</span>
+      <textarea id="reportDetails" rows="4" placeholder="Tell us what happened"></textarea>
+    </label>
+    <div class="acts">
+      <button class="ghost" onclick="closeModal()">Cancel</button>
+      <button class="cta" onclick="submitReport(${userId})">Report user</button>
+    </div>`);
+}
+
+function submitReport(reportedId) {
+  const reason = valueOf('reportDetails').trim();
+  if (!reason) {
+    toast('Add a few details first');
+    return;
+  }
+
+  tickets.unshift({
+    id: nextId(),
+    reporterId: state.user.id,
+    reportedId,
+    category: valueOf('reportCategory'),
+    reason,
+    status: 'Open',
+    action: 'Pending',
+    date: TODAY,
+  });
+
+  closeModal();
+  toast('Report filed. Thank you');
+  if (state.page === 'tickets') render();
+}
+
+function openPasswordModal() {
+  openModal(`
+    <h3>Change password</h3>
+    ${textField('Current password', 'oldPassword', 'password')}
+    ${textField('New password', 'newPassword', 'password')}
+    ${textField('Confirm new password', 'confirmPassword', 'password')}
+    <div class="acts">
+      <button class="ghost" onclick="closeModal()">Cancel</button>
+      <button class="cta" onclick="savePassword()">Change password</button>
+    </div>`);
+}
+
+function savePassword() {
+  if (!valueOf('oldPassword')) return toast('Enter your current password');
+  if (valueOf('newPassword').length < 6) return toast('New password needs 6+ characters');
+  if (valueOf('newPassword') !== valueOf('confirmPassword')) return toast('Passwords do not match');
+
+  closeModal();
+  toast('Password changed');
+}
+
+function openInterestsModal() {
+  const me = state.user;
+  openModal(`
+    <h3>Update interests</h3>
+    <div class="g2">
+      ${selectField('Sexual orientation', 'orientation', ORIENTATIONS, me.orientation)}
+      ${selectField('Preferred school', 'prefSchool', SCHOOLS, me.prefSchool)}
+      ${selectField('Main sport', 'sport', SPORTS, me.sport)}
+      ${selectField('Main hobby', 'hobby', HOBBIES, me.hobby)}
+      ${selectField('Family preferences', 'family', FAMILY_PREFS, me.family)}
+      ${selectField('Relationship goals', 'goal', GOALS, me.goal)}
+    </div>
+    <div class="acts">
+      <button class="ghost" onclick="closeModal()">Cancel</button>
+      <button class="cta" onclick="saveInterests()">Apply changes</button>
+    </div>`);
+}
+
+function saveInterests() {
+  Object.assign(state.user, {
+    orientation: valueOf('orientation'),
+    prefSchool: valueOf('prefSchool'),
+    sport: valueOf('sport'),
+    hobby: valueOf('hobby'),
+    family: valueOf('family'),
+    goal: valueOf('goal'),
+  });
+
+  state.matches = null; // old scores no longer apply
+  closeModal();
+  render();
+  toast('Interests updated');
+}
+
+
+// ============================================================
+// 7. TICKETS, FINANCES, PREMIUM
+// ============================================================
+
+function renderTickets() {
+  const mine = tickets.filter((t) => t.reporterId === state.user.id);
+
+  const cards = mine.map((t, index) => `
+    <div class="card" style="--i:${index}">
+      <div style="display:flex;justify-content:space-between;gap:8px">
+        <b>Ticket #${t.id}</b>
+        <span class="badge ${statusClass(t.status)}">${t.status}</span>
+      </div>
+      <div class="mut">${t.category} · against ${escapeHtml(nameOf(t.reportedId))} · ${t.date}</div>
+      <p style="margin:8px 0">${escapeHtml(t.reason)}</p>
+      <span class="badge ${statusClass(t.action)}">Action: ${t.action}</span>
+    </div>`).join('');
+
+  const emptyState = `
+    <div class="empty">
+      <div class="big">🎟️</div>
+      <p>No tickets yet. Report a profile you are matched with from its page.</p>
+    </div>`;
+
+  return `
+    <div class="head">
+      <h2>Tickets</h2>
+      <button class="cta" onclick="openFileTicketModal()">File ticket</button>
+    </div>
+    ${cards || emptyState}`;
+}
+
+function openFileTicketModal() {
+  // Dropdown values look like "1003 · typeKita"; the id is read back with parseInt
+  const others = users
+    .filter((u) => u.id !== state.user.id && u.access === 'User')
+    .map((u) => `${u.id} · ${u.name}`);
+
+  openModal(`
+    <h3>File ticket</h3>
+    ${selectField('Profile', 'ticketTarget', others)}
+    ${selectField('Category', 'reportCategory', REPORT_CATEGORIES)}
+    <label class="f">
+      <span>Details</span>
+      <textarea id="reportDetails" rows="4" placeholder="Type details here"></textarea>
+    </label>
+    <div class="acts">
+      <button class="ghost" onclick="closeModal()">Cancel</button>
+      <button class="cta" onclick="submitReport(parseInt(valueOf('ticketTarget')))">File ticket</button>
+    </div>`);
+}
+
+function renderFinances() {
+  const mine = payments.filter((p) => p.userId === state.user.id);
+
+  const rows = mine.map((p, index) => `
+    <div class="item" style="--i:${index};cursor:default">
+      <div class="grow">
+        <b>Payment #${p.id}</b>
+        <div class="mut">${p.purpose} · ${p.method} · ${p.date}</div>
+      </div>
+      <b>₱${p.amount}</b>
+      <span class="badge ${statusClass(p.status)}">${p.status}</span>
+    </div>`).join('');
+
+  const goPremium = state.user.isPremium ? '' : `<button class="cta" onclick="goTo('premium')">Go Premium</button>`;
+
+  return `
+    <div class="head"><h2>Finances</h2>${goPremium}</div>
+    ${rows || '<div class="empty"><div class="big">👛</div><p>No payments yet.</p></div>'}`;
+}
+
+function renderPremium() {
+  if (state.user.isPremium) {
+    return `
+      <div class="head"><h2>Premium</h2></div>
+      <div class="empty">
+        <div class="big">👑</div>
+        <p><b>You are Premium for life.</b><br>Enjoy unlimited matches.</p>
+      </div>`;
+  }
+
+  const methodButtons = PAYMENT_METHODS.map((method) => `
+    <button class="${method === state.payMethod ? 'on' : ''}"
+            onclick="state.payMethod = '${method}'; render()">${method}</button>`).join('');
+
+  return `
+    <div class="head"><h2>Purchase Premium</h2></div>
+    <div class="card pr" style="flex-direction:column;align-items:flex-start">
+      <span class="badge pm">Sulyap Premium</span>
+      <div class="price">₱${PREMIUM_PRICE}</div>
+      <div class="mut">One-time payment · lifetime account</div>
+      <ul class="ft">
+        <li>Unlimited matches, swipe and like as much as you want</li>
+        <li>See who liked you</li>
+        <li>Priority: get seen more</li>
+      </ul>
+      <b>Secured payment</b>
+      <div class="pay">${methodButtons}</div>
+      <button class="cta" onclick="buyPremium()">Pay ₱${PREMIUM_PRICE} with ${state.payMethod}</button>
+    </div>`;
+}
+
+function buyPremium() {
+  payments.unshift({
+    id: nextId(),
+    userId: state.user.id,
+    amount: PREMIUM_PRICE,
+    method: state.payMethod,
+    status: 'Paid',
+    purpose: 'Premium',
+    date: TODAY,
+  });
+  state.user.isPremium = true;
+
+  launchConfetti();
+  toast('You are Premium now!');
+  goTo('home');
+}
+
+
+// ============================================================
+// 8. ADMIN DASHBOARD
+// ============================================================
+
+// Describes each admin table: which array it reads, which columns to show,
+// which columns can be filtered, and which fields the "Update" form edits.
+const ADMIN_TABLES = {
+  profiles: {
+    title: 'Profiles',
+    data: users,
+    columns: [
+      { key: 'id', label: 'User ID' },
+      { key: 'name', label: 'Display name' },
+      { key: 'accountStatus', label: 'Status', badge: true },
+      { key: 'isPremium', label: 'Premium', badge: true, format: (r) => (r.isPremium ? 'Premium' : 'Basic') },
+      { key: 'access', label: 'Access' },
+    ],
+    filters: ['accountStatus', 'isPremium', 'access'],
+    editable: ['name', 'accountStatus', 'access', 'isPremium'],
+  },
+  interests: {
+    title: 'Interests',
+    data: users,
+    columns: [
+      { key: 'id', label: 'User ID' },
+      { key: 'name', label: 'Display name' },
+      { key: 'orientation', label: 'Orientation' },
+      { key: 'prefSchool', label: 'Preferred school' },
+      { key: 'sport', label: 'Sport' },
+      { key: 'hobby', label: 'Hobby' },
+      { key: 'family', label: 'Family' },
+      { key: 'goal', label: 'Goal' },
+    ],
+    filters: ['orientation', 'prefSchool', 'goal'],
+    editable: ['orientation', 'prefSchool', 'sport', 'hobby', 'family', 'goal'],
+  },
+  finances: {
+    title: 'Finances',
+    data: payments,
+    columns: [
+      { key: 'id', label: 'Payment ID' },
+      { key: 'userId', label: 'User', format: (r) => `#${r.userId} ${nameOf(r.userId)}` },
+      { key: 'amount', label: 'Amount', format: (r) => `₱${r.amount}` },
+      { key: 'method', label: 'Method' },
+      { key: 'status', label: 'Status', badge: true },
+      { key: 'purpose', label: 'Purpose' },
+    ],
+    filters: ['status', 'method', 'purpose'],
+    editable: ['status', 'method', 'amount'],
+  },
+  tickets: {
+    title: 'Tickets',
+    data: tickets,
+    columns: [
+      { key: 'id', label: 'Ticket ID' },
+      { key: 'reporterId', label: 'Reporter', format: (r) => nameOf(r.reporterId) },
+      { key: 'reportedId', label: 'Reported', format: (r) => nameOf(r.reportedId) },
+      { key: 'category', label: 'Category' },
+      { key: 'status', label: 'Status', badge: true },
+      { key: 'action', label: 'Action taken', badge: true },
+    ],
+    filters: ['status', 'category', 'action'],
+    editable: ['status', 'action', 'reason'],
+  },
+};
+
+// Value shown in a table cell (uses the column's format function if it has one)
+function cellValue(row, column) {
+  return column.format ? column.format(row) : row[column.key];
+}
+
+function renderAdmin() {
+  const tableTabs = Object.keys(ADMIN_TABLES).map((key) => [key, ADMIN_TABLES[key].title]);
+  const allTabs = [...tableTabs, ['monthly', 'Monthly premium'], ['incidents', 'Incidents']];
+
+  const tabButtons = allTabs.map(([key, title]) => `
+    <button class="${state.adminTab === key ? 'on' : ''}"
+            onclick="state.adminTab = '${key}'; render()">${title}</button>`).join('');
+
+  let content;
+  if (state.adminTab === 'monthly') content = renderMonthlyReport();
+  else if (state.adminTab === 'incidents') content = renderIncidentsReport();
+  else content = renderAdminTable(state.adminTab);
+
+  return `
+    <div class="head">
+      <h2>Dashboard</h2>
+      <button class="ghost" onclick="openPasswordModal()">Change password</button>
+    </div>
+    <div class="tabs">${tabButtons}</div>
+    ${content}`;
+}
+
+function renderAdminTable(tabName) {
+  const table = ADMIN_TABLES[tabName];
+  const activeFilters = state.adminFilters[tabName] || {};
+  const columnFor = (key) => table.columns.find((c) => c.key === key);
+
+  // Keep only rows that match every chosen filter
+  const rows = table.data.filter((row) => {
+    return table.filters.every((key) => {
+      return !activeFilters[key] || cellValue(row, columnFor(key)) === activeFilters[key];
+    });
+  });
+
+  // One dropdown per filterable column, built from the values that exist
+  const filterDropdowns = table.filters.map((key) => {
+    const column = columnFor(key);
+    const values = [...new Set(table.data.map((row) => cellValue(row, column)))];
+    const options = values
+      .map((v) => `<option ${activeFilters[key] === v ? 'selected' : ''}>${escapeHtml(v)}</option>`)
+      .join('');
+    return `
+      <select onchange="setAdminFilter('${tabName}', '${key}', this.value)">
+        <option value="">${column.label}: all</option>
+        ${options}
+      </select>`;
+  }).join('');
+
+  const headerCells = table.columns.map((c) => `<th>${c.label}</th>`).join('');
+
+  const bodyRows = rows.map((row, index) => {
+    const cells = table.columns.map((column) => {
+      const value = cellValue(row, column);
+      return column.badge
+        ? `<td><span class="badge ${statusClass(value)}">${escapeHtml(value)}</span></td>`
+        : `<td>${escapeHtml(value)}</td>`;
+    }).join('');
+
+    return `
+      <tr style="--i:${index}">
+        ${cells}
+        <td>
+          <button class="ghost sm" onclick="viewRecord('${tabName}', ${row.id})">View</button>
+          <button class="ghost sm" onclick="openEditModal('${tabName}', ${row.id})">Edit</button>
+          <button class="ghost sm bad" onclick="confirmDelete('${tabName}', ${row.id})">Delete</button>
+        </td>
+      </tr>`;
+  }).join('');
+
+  return `
+    <div class="fil">${filterDropdowns}</div>
+    <div class="tw">
+      <table>
+        <thead><tr>${headerCells}<th></th></tr></thead>
+        <tbody>${bodyRows || '<tr><td colspan="9" class="mut">No records match.</td></tr>'}</tbody>
+      </table>
+    </div>`;
+}
+
+function setAdminFilter(tabName, key, value) {
+  state.adminFilters[tabName] = { ...(state.adminFilters[tabName] || {}), [key]: value };
+  render();
+}
+
+// View: show every field of one record
+function viewRecord(tabName, id) {
+  const record = ADMIN_TABLES[tabName].data.find((r) => r.id === id);
+  const lines = Object.keys(record)
+    .map((key) => `<b>${key}</b><span>${escapeHtml(record[key])}</span>`)
+    .join('');
+
+  openModal(`
+    <h3>Record #${id}</h3>
+    <div class="kv">${lines}</div>
+    <div class="acts"><button class="ghost" onclick="closeModal()">Close</button></div>`);
+}
+
+// Dropdown choices for a field in the Update form (null = plain text box)
+function editOptionsFor(tabName, key) {
+  if (key === 'status' && tabName === 'finances') return ['Paid', 'Pending', 'Failed', 'Refunded'];
+  if (key === 'status' && tabName === 'tickets') return ['Open', 'Resolved'];
+  if (key === 'isPremium') return ['Premium', 'Basic'];
+  return FIELD_OPTIONS[key] || null;
+}
+
+// Update: form built from the table's `editable` list
+function openEditModal(tabName, id) {
+  const table = ADMIN_TABLES[tabName];
+  const record = table.data.find((r) => r.id === id);
+
+  const fields = table.editable.map((key) => {
+    const options = editOptionsFor(tabName, key);
+    if (key === 'isPremium') {
+      return selectField('Premium', `edit_${key}`, options, record.isPremium ? 'Premium' : 'Basic');
+    }
+    if (options) return selectField(key, `edit_${key}`, options, record[key]);
+    return textField(key, `edit_${key}`, 'text', record[key]);
+  }).join('');
+
+  openModal(`
+    <h3>Update #${id}</h3>
+    ${fields}
+    <div class="acts">
+      <button class="ghost" onclick="closeModal()">Cancel</button>
+      <button class="cta" onclick="saveEdit('${tabName}', ${id})">Save changes</button>
+    </div>`);
+}
+
+function saveEdit(tabName, id) {
+  const table = ADMIN_TABLES[tabName];
+  const record = table.data.find((r) => r.id === id);
+
+  table.editable.forEach((key) => {
+    const value = valueOf(`edit_${key}`);
+    if (key === 'isPremium') record[key] = value === 'Premium';
+    else if (key === 'amount') record[key] = Number(value);
+    else record[key] = value;
+  });
+
+  closeModal();
+  render();
+  toast('Saved');
+}
+
+// Delete: asks first, then removes the record from its array
+function confirmDelete(tabName, id) {
+  openModal(`
+    <h3>Delete record #${id}?</h3>
+    <p class="mut">This cannot be undone.</p>
+    <div class="acts">
+      <button class="ghost" onclick="closeModal()">Cancel</button>
+      <button class="cta" onclick="deleteRecord('${tabName}', ${id})">Delete</button>
+    </div>`);
+}
+
+function deleteRecord(tabName, id) {
+  const data = ADMIN_TABLES[tabName].data;
+  data.splice(data.findIndex((r) => r.id === id), 1);
+
+  closeModal();
+  render();
+  toast('Deleted');
+}
+
+// REPORT: paid premium subscriptions for a chosen month
+function renderMonthlyReport() {
+  const paid = payments.filter((p) => {
+    return p.purpose === 'Premium' && p.status === 'Paid' && p.date.startsWith(state.reportMonth);
+  });
+  const total = paid.reduce((sum, p) => sum + p.amount, 0);
+
+  const rows = paid.map((p, index) => `
+    <tr style="--i:${index}">
+      <td>${p.userId}</td>
+      <td>${p.id}</td>
+      <td>₱${p.amount}</td>
+      <td>${p.method}</td>
+    </tr>`).join('');
+
+  return `
+    <div class="fil">
+      <input type="month" value="${state.reportMonth}" onchange="state.reportMonth = this.value; render()">
+      <span class="mut" style="align-self:center">Paid premium subscriptions</span>
+    </div>
+    <div class="tw">
+      <table>
+        <thead><tr><th>User ID</th><th>Payment ID</th><th>Amount</th><th>Method</th></tr></thead>
+        <tbody>${rows || '<tr><td colspan="4" class="mut">No subscriptions this month.</td></tr>'}</tbody>
+      </table>
+    </div>
+    <div class="card"><b>Total: ₱${total}</b></div>`;
+}
+
+// REPORT: ticket incidents, ordered by category, filtered by day/month/year
+function renderIncidentsReport() {
+  const filter = state.incidentFilter;
+  const range = (count, start) => Array.from({ length: count }, (_, i) => i + start);
+
+  const matching = tickets
+    .filter((t) => {
+      const year = t.date.slice(0, 4);
+      const month = Number(t.date.slice(5, 7));
+      const day = Number(t.date.slice(8));
+      return (!filter.year || year === String(filter.year))
+          && (!filter.month || month === Number(filter.month))
+          && (!filter.day || day === Number(filter.day));
+    })
+    .sort((a, b) => a.category.localeCompare(b.category));
+
+  const dropdown = (key, values, label) => {
+    const options = values
+      .map((v) => `<option ${String(filter[key]) === String(v) ? 'selected' : ''}>${v}</option>`)
+      .join('');
+    return `
+      <select onchange="state.incidentFilter.${key} = this.value; render()">
+        <option value="">${label}</option>
+        ${options}
+      </select>`;
+  };
+
+  const rows = matching.map((t, index) => `
+    <tr style="--i:${index}">
+      <td>${t.id}</td>
+      <td>${t.category}</td>
+      <td style="white-space:normal;min-width:200px">${escapeHtml(t.reason)}</td>
+      <td><span class="badge ${statusClass(t.action)}">${t.action}</span></td>
+    </tr>`).join('');
+
+  return `
+    <div class="fil">
+      ${dropdown('year', [2025, 2026], 'Year')}
+      ${dropdown('month', range(12, 1), 'Month')}
+      ${dropdown('day', range(31, 1), 'Day')}
+    </div>
+    <div class="tw">
+      <table>
+        <thead><tr><th>Ticket ID</th><th>Category</th><th>Reason</th><th>Action taken</th></tr></thead>
+        <tbody>${rows || '<tr><td colspan="4" class="mut">No incidents for this date.</td></tr>'}</tbody>
+      </table>
+    </div>`;
+}
+
+
+// ============================================================
+// START
+// ============================================================
+loadSavedTheme();
+render();
