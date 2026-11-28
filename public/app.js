@@ -141,11 +141,14 @@ function replaceArray(target, records) {
 }
 
 function normalizePayment(payment) {
-  const paid =
-    payment.status === true ||
-    payment.status === 1 ||
-    payment.status === '1' ||
-    payment.status === 'Paid';
+  const validStatuses = ['Paid', 'Pending', 'Failed', 'Refunded'];
+
+  const status = validStatuses.includes(payment.status)
+    ? payment.status
+    : payment.status === true || payment.status === 1 ||
+      payment.status === '1'
+      ? 'Paid'
+      : 'Pending';
 
   const premium =
     payment.purpose === true ||
@@ -156,8 +159,8 @@ function normalizePayment(payment) {
   return {
     ...payment,
     amount: Number(payment.amount) || 0,
-    status: paid ? 'Paid' : (payment.status || 'Pending'),
-    purpose: premium ? 'Premium' : (payment.purpose || 'Other')
+    status,
+    purpose: premium ? 'Premium' : 'Other'
   };
 }
 
@@ -1844,8 +1847,16 @@ function viewRecord(tabName, id) {
 function editOptionsFor(tabName, key) {
   if (key === 'action') return null;
 
+  if (key === 'access' && tabName === 'profiles') {
+    return ['User', 'Admin'];
+  }
+
   if (key === 'status' && tabName === 'finances') {
     return ['Paid', 'Pending', 'Failed', 'Refunded'];
+  }
+
+  if (key === 'method' && tabName === 'finances') {
+    return ['Credit Card', 'Debit Card', 'E-Wallet', 'Online'];
   }
 
   if (key === 'status' && tabName === 'tickets') {
@@ -1873,6 +1884,14 @@ function openEditModal(tabName, id) {
 
   const fields = table.editable.map((key) => {
     const options = editOptionsFor(tabName, key);
+    if (key === 'access') {
+      return selectField(
+        'Access',
+        `edit_${key}`,
+        options,
+        Number(record.access) === 1 ? 'Admin' : 'User'
+      );
+    }
     if (key === 'isPremium') {
       return selectField('Premium', `edit_${key}`, options, record.isPremium ? 'Premium' : 'Basic');
     }

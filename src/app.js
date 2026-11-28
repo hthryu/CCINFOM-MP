@@ -1069,7 +1069,7 @@ fastify.post('/api/premium/purchase', async (request, reply) => {
         id: payment.insertId,
         userId,
         amount: premiumPrice,
-        status: true,
+        status: 'Paid',
         method: paymentMethod,
         purpose: true,
       },
@@ -1145,7 +1145,7 @@ fastify.get('/api/finances', async (request, reply) => {
       id: Number(payment.id),
       userId: Number(payment.userId),
       amount: Number(payment.amount),
-      status: Boolean(payment.status),
+      status: payment.status,
       purpose: Boolean(payment.purpose),
     }));
 
@@ -1217,8 +1217,21 @@ fastify.put('/api/admin/profiles/:id', async (request, reply) => {
     const { name, accountStatus, access, isPremium } = request.body || {};
 
     const validStatuses = ['Active', 'Inactive', 'On-hold', 'Banned'];
-    const adminAccess = parseBoolean(access);
-    const premiumStatus = parseBoolean(isPremium);
+    const adminAccess =
+      access === 1 || access === '1' || access === 'Admin' || access === true
+        ? 1
+        : access === 0 || access === '0' || access === 'User' || access === false
+          ? 0
+          : null;
+
+    const premiumStatus =
+      isPremium === true || isPremium === 1 || isPremium === '1' ||
+      isPremium === 'true' || isPremium === 'Premium'
+        ? 1
+        : isPremium === false || isPremium === 0 || isPremium === '0' ||
+          isPremium === 'false' || isPremium === 'Basic'
+          ? 0
+          : null;
 
     if (!Number.isInteger(id) || id <= 0) {
       return reply.code(400).send({ message: 'Invalid profile ID.' });
@@ -1501,9 +1514,10 @@ fastify.put('/api/admin/finances/:id', async (request, reply) => {
     const id = Number(request.params.id);
     const { amount, status, method } = request.body || {};
 
-    const paymentStatus = parseBoolean(status);
-
+    const validStatuses = ['Paid', 'Pending', 'Failed', 'Refunded'];
+    const paymentStatus = validStatuses.includes(status) ? status : null;
     const validMethods = ['Credit Card', 'Debit Card', 'E-Wallet', 'Online'];
+    const paymentMethod = validMethods.includes(method) ? method : null;
 
     if (!Number.isInteger(id) || id <= 0) {
       return reply.code(400).send({ message: 'Invalid payment ID.' });
@@ -1513,7 +1527,7 @@ fastify.put('/api/admin/finances/:id', async (request, reply) => {
       return reply.code(400).send({ message: 'Amount must be greater than zero.' });
     }
 
-    if (paymentStatus === null || !validMethods.includes(method)) {
+    if (paymentStatus === null || paymentMethod === null) {
       return reply.code(400).send({ message: 'Invalid payment status or method.' });
     }
 

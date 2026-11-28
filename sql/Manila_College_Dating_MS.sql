@@ -31,8 +31,6 @@ INSERT INTO profiles(user_id, display_name, email, password_hash, birthyear, gen
 (10000008, 'kai', 'kai@gmail.com', 'DUMMY_TEST_PASSWORD', 2001, 'Non-binary', 'NU', 'Banned', FALSE, FALSE),
 (10000009, 'gab', 'gab@gmail.com', 'DUMMY_TEST_PASSWORD', 1997, 'Male', 'PLM', 'Inactive', FALSE, FALSE),
 (10000010, 'julia', 'lia@gmail.com', 'DUMMY_TEST_PASSWORD', 2004, 'Female', 'UE', 'Active', TRUE, FALSE),
-(10000011, 'admin', 'admin@gmail.com', '$2b$10$EnyWARJuBM3QC8QWqJ8JN.23MrC4g27a12uHCWi.acn.uZFFGnZ3G', 2000, 'Non-binary', 'OTHERS', 'Active', NULL, TRUE),
--- admin password is '123'
 (10000012, 'alex', 'alex12@gmail.com', 'DUMMY_TEST_PASSWORD', 2000, 'Male', 'DLSU', 'Active', TRUE, FALSE),
 (10000013, 'bea', 'bea13@gmail.com', 'DUMMY_TEST_PASSWORD', 2001, 'Female', 'ADMU', 'Active', FALSE, FALSE),
 (10000014, 'carlos', 'carlos14@gmail.com', 'DUMMY_TEST_PASSWORD', 1999, 'Male', 'UPD', 'Active', TRUE, FALSE),
@@ -105,11 +103,11 @@ INSERT INTO interests(user_id, sexual_orientation, preferred_school, sport, hobb
 
 
 -- Table 3: finances
- CREATE TABLE finances(
+CREATE TABLE finances(
     payment_id INT(8) PRIMARY KEY AUTO_INCREMENT,
     user_id INT(8),
     amount DOUBLE,
-    payment_status BOOLEAN,
+    payment_status ENUM('Paid', 'Pending', 'Failed', 'Refunded') DEFAULT 'Paid',
     payment_method ENUM('Credit Card', 'Debit Card', 'E-Wallet', 'Online') DEFAULT 'Credit Card',
     date_paid DATETIME,
     purpose BOOLEAN,
@@ -117,41 +115,39 @@ INSERT INTO interests(user_id, sexual_orientation, preferred_school, sport, hobb
     FOREIGN KEY(user_id) REFERENCES profiles(user_id)
         ON UPDATE CASCADE
         ON DELETE RESTRICT
- );
+);
 
-INSERT INTO finances
-(user_id, amount, payment_status, payment_method, date_paid, purpose)
-VALUES
-(10000002, 299.00, TRUE,  'Credit Card', '2026-11-01 09:15:00', TRUE),
-(10000005, 299.00, TRUE,  'E-Wallet',    '2026-11-03 13:20:00', TRUE),
-(10000007, 299.00, TRUE,  'Debit Card',  '2026-11-05 10:05:00', TRUE),
-(10000010, 299.00, TRUE,  'Online',      '2026-11-06 18:40:00', TRUE),
-(10000001, 299.00, FALSE, 'Credit Card', '2026-11-07 08:30:00', TRUE),
-(10000003, 299.00, FALSE, 'E-Wallet',    '2026-11-07 10:00:00', TRUE),
-(10000004, 299.00, FALSE, 'Debit Card',  '2026-11-07 11:45:00', TRUE),
-(10000006, 299.00, FALSE, 'Online',      '2026-11-07 13:15:00', TRUE),
-(10000008, 299.00, FALSE, 'Credit Card', '2026-11-07 15:20:00', TRUE),
-(10000009, 299.00, FALSE, 'E-Wallet',   '2026-11-07 17:05:00', TRUE),
-(10000012, 299.00, TRUE, 'Credit Card', '2026-11-11 09:00:00', TRUE),
-(10000013, 299.00, FALSE, 'E-Wallet', '2026-11-11 10:30:00', TRUE),
-(10000014, 299.00, TRUE, 'Debit Card', '2026-11-12 11:00:00', TRUE),
-(10000015, 299.00, FALSE, 'Online', '2026-11-12 13:15:00', TRUE),
-(10000016, 299.00, TRUE, 'E-Wallet', '2026-11-13 14:00:00', TRUE),
-(10000017, 299.00, TRUE, 'Credit Card', '2026-11-13 15:30:00', TRUE),
-(10000018, 299.00, FALSE, 'Debit Card', '2026-11-14 08:45:00', TRUE),
-(10000019, 299.00, TRUE, 'Online', '2026-11-14 12:00:00', TRUE),
-(10000020, 299.00, TRUE, 'E-Wallet', '2026-11-15 16:20:00', TRUE),
-(10000021, 299.00, FALSE, 'Credit Card', '2026-11-15 17:40:00', TRUE),
-(10000022, 299.00, TRUE, 'Debit Card', '2026-11-16 09:10:00', TRUE),
-(10000023, 299.00, FALSE, 'Online', '2026-11-16 10:25:00', TRUE),
-(10000024, 299.00, TRUE, 'Credit Card', '2026-11-17 11:35:00', TRUE),
-(10000025, 299.00, TRUE, 'E-Wallet', '2026-11-17 14:50:00', TRUE),
-(10000026, 299.00, FALSE, 'Debit Card', '2026-11-18 15:00:00', TRUE),
-(10000027, 299.00, TRUE, 'Online', '2026-11-18 16:15:00', TRUE),
-(10000028, 299.00, TRUE, 'Credit Card', '2026-11-19 08:30:00', TRUE),
-(10000029, 299.00, FALSE, 'E-Wallet', '2026-11-19 12:45:00', TRUE),
-(10000030, 299.00, TRUE, 'Debit Card', '2026-11-20 13:20:00', TRUE),
-(10000031, 299.00, TRUE, 'Online', '2026-11-20 18:00:00', TRUE);
+INSERT INTO finances(user_id, amount, payment_status, payment_method, date_paid, purpose)VALUES
+(10000002, 299.00, 'Paid',    'Credit Card', '2026-11-01 09:15:00', TRUE),
+(10000005, 299.00, 'Paid',    'E-Wallet',    '2026-11-03 13:20:00', TRUE),
+(10000007, 299.00, 'Paid',    'Debit Card',  '2026-11-05 10:05:00', TRUE),
+(10000010, 299.00, 'Paid',    'Online',      '2026-11-06 18:40:00', TRUE),
+(10000001, 299.00, 'Pending', 'Credit Card', '2026-11-07 08:30:00', TRUE),
+(10000003, 299.00, 'Pending', 'E-Wallet',    '2026-11-07 10:00:00', TRUE),
+(10000004, 299.00, 'Pending', 'Debit Card',  '2026-11-07 11:45:00', TRUE),
+(10000006, 299.00, 'Pending', 'Online',      '2026-11-07 13:15:00', TRUE),
+(10000008, 299.00, 'Pending', 'Credit Card', '2026-11-07 15:20:00', TRUE),
+(10000009, 299.00, 'Pending', 'E-Wallet',    '2026-11-07 17:05:00', TRUE),
+(10000012, 299.00, 'Paid',    'Credit Card', '2026-11-11 09:00:00', TRUE),
+(10000013, 299.00, 'Pending', 'E-Wallet',    '2026-11-11 10:30:00', TRUE),
+(10000014, 299.00, 'Paid',    'Debit Card',  '2026-11-12 11:00:00', TRUE),
+(10000015, 299.00, 'Pending', 'Online',      '2026-11-12 13:15:00', TRUE),
+(10000016, 299.00, 'Paid',    'E-Wallet',    '2026-11-13 14:00:00', TRUE),
+(10000017, 299.00, 'Paid',    'Credit Card', '2026-11-13 15:30:00', TRUE),
+(10000018, 299.00, 'Pending', 'Debit Card',  '2026-11-14 08:45:00', TRUE),
+(10000019, 299.00, 'Paid',    'Online',      '2026-11-14 12:00:00', TRUE),
+(10000020, 299.00, 'Paid',    'E-Wallet',    '2026-11-15 16:20:00', TRUE),
+(10000021, 299.00, 'Pending', 'Credit Card', '2026-11-15 17:40:00', TRUE),
+(10000022, 299.00, 'Paid',    'Debit Card',  '2026-11-16 09:10:00', TRUE),
+(10000023, 299.00, 'Pending', 'Online',      '2026-11-16 10:25:00', TRUE),
+(10000024, 299.00, 'Paid',    'Credit Card', '2026-11-17 11:35:00', TRUE),
+(10000025, 299.00, 'Paid',    'E-Wallet',    '2026-11-17 14:50:00', TRUE),
+(10000026, 299.00, 'Pending', 'Debit Card',  '2026-11-18 15:00:00', TRUE),
+(10000027, 299.00, 'Paid',    'Online',      '2026-11-18 16:15:00', TRUE),
+(10000028, 299.00, 'Paid',    'Credit Card', '2026-11-19 08:30:00', TRUE),
+(10000029, 299.00, 'Pending', 'E-Wallet',    '2026-11-19 12:45:00', TRUE),
+(10000030, 299.00, 'Paid',    'Debit Card',  '2026-11-20 13:20:00', TRUE),
+(10000031, 299.00, 'Paid',    'Online',      '2026-11-20 18:00:00', TRUE);
 
 -- Table 4: tickets
  CREATE TABLE tickets(
@@ -174,9 +170,7 @@ VALUES
         ON DELETE RESTRICT
  );
 
-INSERT INTO tickets
-(reporter_id, reported_id, category, reason, ticket_status, date_issued, date_resolved, action_taken)
-VALUES
+INSERT INTO tickets(reporter_id, reported_id, category, reason, ticket_status, date_issued, date_resolved, action_taken)VALUES
 (10000002, 10000004, 'Abuse/Harrasment', 'Sent repeated unwanted messages.', 'Resolved', '2026-11-01 10:00:00', '2026-11-02 11:00:00', 'Warning issued'),
 (10000003, 10000008, 'Inappropriate Name', 'Profile name reported as offensive.', 'Resolved', '2026-11-02 09:30:00', '2026-11-03 10:15:00', 'Username changed'),
 (10000005, 10000001, 'Other', 'Suspicious account behavior.', 'Pending', '2026-11-03 14:00:00', NULL, NULL),
