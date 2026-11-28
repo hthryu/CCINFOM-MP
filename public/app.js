@@ -30,7 +30,14 @@ const REPORT_CATEGORIES = ['Abuse/Harrasment', 'Sexual Harassment', 'Inappropria
 
 const PREMIUM_PRICE = 299.00;
 const BASIC_MATCH_LIMIT = 3;
-const TODAY = new Date().toLocaleDateString(); // formats date based on user's browser locale
+const TODAY = (() => {
+  const now = new Date();
+  const year = now.getFullYear();
+  const month = String(now.getMonth() + 1).padStart(2, '0');
+  const day = String(now.getDate()).padStart(2, '0');
+
+  return `${year}-${month}-${day}`;
+})();
 
 // Fixed options used by the admin "Update" form
 const FIELD_OPTIONS = {
@@ -51,6 +58,8 @@ let users = [];
 let payments = [];
 let tickets = [];
 let interests = [];
+let availableMatches = [];
+let allAvailableMatches = [];
 
 const API_URL = 'http://127.0.0.1:6767/api';
 
@@ -140,7 +149,13 @@ async function loadAdminData() {
 
 const $ = (selector) => document.querySelector(selector);
 const valueOf = (id) => document.getElementById(id).value;
-const nameOf = (userId) => (users.find((u) => u.id === userId) || { name: 'deleted user' }).name;
+const nameOf = (userId) => {
+  const user =
+    users.find((u) => Number(u.id) === Number(userId)) ||
+    availableMatches.find((u) => Number(u.id) === Number(userId));
+
+  return user?.name || 'deleted user';
+};
 
 // Stops user-typed text from being read as HTML (e.g. the name "sir OLI <3333")
 function escapeHtml(text) {
@@ -470,6 +485,8 @@ async function logOut() {
   replaceArray(interests, []);
   replaceArray(payments, []);
   replaceArray(tickets, []);
+  replaceArray(availableMatches, []);
+  replaceArray(allAvailableMatches, []);
 
   render();
 }
@@ -578,6 +595,11 @@ async function handleLogin() {
     state.user = result.user;
     await loadInterests();
 
+    if (state.user.access !== 'Admin') {
+      await loadMatches();
+      await loadTickets();
+    }
+
     state.matches = null;
 
     if (state.user.access === 'Admin') {
@@ -646,6 +668,8 @@ async function handleSignupDone() {
 
     state.user = loginResult.user;
     await loadInterests();
+    await loadMatches();
+    await loadTickets();
     state.matches = null;
     state.page = 'home';
     state.signupDraft = {};
@@ -785,6 +809,32 @@ async function loadInterests() {
   }
 }
 
+async function loadMatches(year = null) {
+  if (!state.user || state.user.access === 'Admin') return;
+
+  try {
+    const endpoint = year
+      ? `/matches?year=${encodeURIComponent(year)}`
+      : '/matches';
+
+    const result = await apiRequest(endpoint);
+    const matches = result.matches || [];
+
+    replaceArray(availableMatches, matches);
+
+    if (!year) {
+      replaceArray(allAvailableMatches, matches);
+    }
+
+    console.log('Loaded matches:', matches);
+    console.log('All available matches:', allAvailableMatches);
+
+  } catch (error) {
+    console.error('Failed to load matches:', error);
+    toast(error.message || 'Unable to load matches.');
+  }
+}
+
 function renderHome() {
   const me = state.user;
   const topThree = state.matches ? state.matches.slice(0, BASIC_MATCH_LIMIT) : null;
@@ -815,68 +865,83 @@ function renderHome() {
 
 // Scores every eligible user against the current user, best first
 function generateMatches() {
-  const years = [...new Set(
-    users.map((u) => u.updatedDate?.slice(0, 4)).filter(Boolean)
-  )].sort((a, b) => b - a);
+  if (!allAvailableMatches.length) {
+    toast('No eligible profiles are available yet.');
+    return;
+  }
 
-  const yearOptions = years
-    .map((year) => `<option value="${year}">${year}</option>`)
-    .join('');
+  const years = [
+    ...new Set(
+      allAvailableMatches
+        .map((user) => user.updatedDate?.slice(0, 4))
+        .filter(Boolean)
+    )
+  ].sort((a, b) => Number(b) - Number(a));
+
+  if (!years.length) {
+    toast('No interest records are available for reporting.');
+    return;
+  }
 
   openModal(`
-    <h3>Generate User Compatibility Report</h3>
-    <p class="mut">Select the reporting year based on the date their interests were last updated.</p>
-
-    ${selectField('Reporting Year', 'matchUpdatedYear', years, state.matchUpdatedYear || years[0])}
-
+    <h3>Generate compatibility report</h3>
+    ${selectField('Reporting year', 'matchUpdatedYear', years)}
     <div class="acts">
       <button class="ghost" onclick="closeModal()">Cancel</button>
-      <button class="cta" onclick="confirmGenerateMatches()">Generate Matches</button>
+      <button class="cta" onclick="confirmGenerateMatches()">
+        Generate report
+      </button>
     </div>
   `);
 }
 
-function confirmGenerateMatches() {
+async function confirmGenerateMatches() {
   const selectedYear = valueOf('matchUpdatedYear');
 
   if (!selectedYear) {
-    toast('Please select a reporting year');
+    toast('Please select a reporting year.');
     return;
   }
 
-  state.matchUpdatedYear = selectedYear;
-  state.matchYearFilter = '';
+  try {
+    const result = await apiRequest(
+      `/matches?year=${encodeURIComponent(selectedYear)}`
+    );
 
-  const me = state.user;
+    replaceArray(availableMatches, result.matches || []);
 
-  state.matches = users
-    .filter((other) =>
-      other.id !== me.id &&
-      other.access === 'User' &&
-      other.accountStatus === 'Active' &&
-      other.updatedDate?.startsWith(selectedYear)
-    )
-    .map((other) => ({
+    state.matchUpdatedYear = selectedYear;
+    state.matchYearFilter = '';
+
+    state.matches = availableMatches.map((other) => ({
       ...other,
-      score: computeScore(me, other)
-    }))
-    .sort((a, b) => b.score - a.score);
+      score: other.compatibilityScore
+    }));
 
-  closeModal();
-  toast('Matches ready');
-  render();
+    closeModal();
+
+    toast('Compatibility report generated.');
+    render();
+
+  } catch (error) {
+    console.error('Failed to generate compatibility report:', error);
+    toast(error.message || 'Unable to generate compatibility report.');
+  }
 }
 
 function renderMatchRow(match, animationIndex, rank) {
+  const score = Number(match.compatibilityScore ?? match.score ?? 0);
+
   return `
     <div class="item" style="--i:${animationIndex}" onclick="openProfileModal(${match.id})">
       <div class="rk">${rank}</div>
       ${avatar(match)}
       <div class="grow">
-        <b>${escapeHtml(match.name)}</b> <span class="mut">${metaLine(match)}</span>
-        <div class="bar" style="--w:${match.score * 20}%"><i></i></div>
+        <b>${escapeHtml(match.name)}</b>
+        <span class="mut">${metaLine(match)}</span>
+        <div class="bar" style="--w:${score}%"><i></i></div>
       </div>
-      <b>${match.score}/5</b>
+      <b>${score.toFixed(2)}%</b>
     </div>`;
 }
 
@@ -894,9 +959,13 @@ function renderMatches() {
           <div class="card" style="--i:1">
       <h3 style="margin:0 0 6px">How matching works</h3>
       <div class="mut">
-        We compare profiles based on school preferences, sports, hobbies, family plans, and relationship goals, 
-        assigning each a compatibility score out of 5. Key criteria, such as sexual orientation, preferred school, 
-        and relationship goals, carry greater weight in the overall score.
+        Compatibility is calculated by comparing users' interests, with a user's preferred school and relationship goals weighted more heavily than 
+        sports, hobbies, and family preferences. 
+        <br><br>
+        Sexual orientation is used as an eligibility criterion to filter out incompatible matches 
+        rather than contribute to the score. 
+        <br><br>
+        Results are ranked by their weighted compatibility percentage, from highest to lowest.
       </div>
     </div>`;
   }
@@ -913,10 +982,16 @@ function renderMatches() {
     .join('');
 
   // Basic accounts only see the top few. Rank always uses the full list.
-  const limit = me.isPremium ? state.matches.length : BASIC_MATCH_LIMIT;
-  const visible = state.matches
-    .filter((m) => !state.matchYearFilter || m.updatedDate?.startsWith(state.matchYearFilter))
-    .slice(0, limit);
+  const filteredMatches = state.matches.filter((m) =>
+    !state.matchYearFilter ||
+    m.updatedDate?.startsWith(state.matchYearFilter)
+  );
+
+  const limit = me.isPremium
+    ? filteredMatches.length
+    : BASIC_MATCH_LIMIT;
+
+  const visible = filteredMatches.slice(0, limit);
 
   const rows = visible.map((match, index) => {
     const rank = state.matches.findIndex((m) => m.id === match.id) + 1;
@@ -945,14 +1020,48 @@ function renderMatches() {
     ${upsell}`;
 }
 
-// View another user's profile (only reachable from the match list)
 function openProfileModal(userId) {
-  const user = users.find((u) => u.id === userId);
+  const user =
+    availableMatches.find((u) => Number(u.id) === Number(userId)) ||
+    users.find((u) => Number(u.id) === Number(userId));
+
+  if (!user) {
+    toast('Unable to find this profile.');
+    return;
+  }
+
   openModal(`
     ${renderProfileCard(user, false)}
     <div class="acts" style="padding:0 18px 18px">
       <button class="ghost" onclick="closeModal()">Close</button>
-    </div>`, 'wide');
+    </div>
+  `, 'wide');
+}
+
+function openReportModal(userId) {
+  const user =
+    availableMatches.find((u) => Number(u.id) === Number(userId)) ||
+    users.find((u) => Number(u.id) === Number(userId));
+
+  if (!user) {
+    toast('Unable to find this profile.');
+    return;
+  }
+
+  openModal(`
+    <h3>Report ${escapeHtml(user.name)}?</h3>
+    ${selectField('Category', 'reportCategory', REPORT_CATEGORIES)}
+    <label class="f">
+      <span>Details</span>
+      <textarea id="reportDetails" rows="4" placeholder="Tell us what happened"></textarea>
+    </label>
+    <div class="acts">
+      <button class="ghost" onclick="closeModal()">Cancel</button>
+      <button class="cta" onclick="submitReport(${Number(userId)})">
+        Report user
+      </button>
+    </div>
+  `);
 }
 
 function openReportModal(userId) {
@@ -970,28 +1079,50 @@ function openReportModal(userId) {
     </div>`);
 }
 
-function submitReport(reportedId) {
+async function submitReport(reportedId) {
   const reason = valueOf('reportDetails').trim();
-  if (!reason) {
-    toast('Add a few details first');
+  const category = valueOf('reportCategory');
+
+  if (!reportedId || !reason) {
+    toast('Select a profile and provide details first.');
     return;
   }
 
-  tickets.unshift({
-    id: nextId(),
-    reporterId: state.user.id,
-    reportedId,
-    category: valueOf('reportCategory'),
-    reason,
-    status: 'Open',
-    action: 'Pending',
-    date: TODAY,
-    resolvedDate: null,
-  });
+  try {
+    const result = await apiRequest('/tickets', 'POST', {
+      reportedId,
+      category,
+      reason
+    });
 
-  closeModal();
-  toast('Report filed. Thank you');
-  if (state.page === 'tickets') render();
+    closeModal();
+
+    if (state.user.access === 'Admin') {
+      await loadAdminData();
+    } else {
+      await loadTickets();
+    }
+
+    toast(result.message || 'Report filed successfully.');
+
+  } catch (error) {
+    console.error('Failed to file ticket:', error);
+    toast(error.message || 'Unable to file report.');
+  }
+}
+
+async function loadTickets() {
+  try {
+    const result = await apiRequest('/tickets');
+
+    replaceArray(tickets, result.tickets || []);
+
+    render();
+
+  } catch (error) {
+    console.error('Failed to load tickets:', error);
+    toast(error.message || 'Unable to load tickets.');
+  }
 }
 
 function openPasswordModal() {
@@ -1131,10 +1262,14 @@ function renderTickets() {
 }
 
 function openFileTicketModal() {
-  // Dropdown values look like "1003 · typeKita"; the id is read back with parseInt
-  const others = users
-    .filter((u) => u.id !== state.user.id && u.access === 'User')
+  const others = availableMatches
+    .filter((u) => Number(u.id) !== Number(state.user.id))
     .map((u) => `${u.id} · ${u.name}`);
+
+  if (!others.length) {
+    toast('No available profiles to report.');
+    return;
+  }
 
   openModal(`
     <h3>File ticket</h3>
@@ -1146,8 +1281,12 @@ function openFileTicketModal() {
     </label>
     <div class="acts">
       <button class="ghost" onclick="closeModal()">Cancel</button>
-      <button class="cta" onclick="submitReport(parseInt(valueOf('ticketTarget')))">File ticket</button>
-    </div>`);
+      <button class="cta"
+        onclick="submitReport(parseInt(valueOf('ticketTarget'), 10))">
+        File ticket
+      </button>
+    </div>
+  `);
 }
 
 function renderFinances() {
@@ -1434,10 +1573,18 @@ function openEditModal(tabName, id) {
     </div>`);
 }
 
-function saveEdit(tabName, id) {
+async function saveEdit(tabName, id) {
   const table = ADMIN_TABLES[tabName];
   const record = table.data.find((r) => r.id === id);
   const previousStatus = record.status;
+
+  await apiRequest(`/admin/tickets/${recordId}`, 'PUT', {
+    status: updatedRecord.status,
+    action: updatedRecord.action,
+    reason: updatedRecord.reason
+  });
+
+  await loadAdminData();
 
   table.editable.forEach((key) => {
     const value = valueOf(`edit_${key}`);
@@ -1474,10 +1621,12 @@ function confirmDelete(tabName, id) {
     </div>`);
 }
 
-function deleteRecord(tabName, id) {
+async function deleteRecord(tabName, id) {
   const data = ADMIN_TABLES[tabName].data;
   data.splice(data.findIndex((r) => r.id === id), 1);
 
+  await apiRequest(`/admin/tickets/${recordId}`, 'DELETE');
+  await loadAdminData();
   closeModal();
   render();
   toast('Deleted');
@@ -1685,6 +1834,8 @@ async function checkSession() {
 
       if (state.user.access !== 'Admin') {
         await loadInterests();
+        await loadMatches();
+        await loadTickets();
       }
     }
   } catch (error) {

@@ -91,6 +91,23 @@ const INTEREST_OPTIONS = {
   goal: ['Long-term', 'Casual', 'Any']
 };
 
+// FORMAT DATE AS YYYY-MM-DD
+function formatDateOnly(value) {
+  if (!value) return null;
+
+  // MySQL DATE values may be returned as Date objects.
+  if (value instanceof Date) {
+    const year = value.getFullYear();
+    const month = String(value.getMonth() + 1).padStart(2, '0');
+    const day = String(value.getDate()).padStart(2, '0');
+
+    return `${year}-${month}-${day}`;
+  }
+
+  // Handle MySQL date strings without timezone conversion.
+  return String(value).slice(0, 10);
+}
+
 // SIGN UP
 fastify.post('/api/signup', async (request, reply) => {
   let db;
@@ -676,9 +693,7 @@ fastify.get('/api/interests', async (request, reply) => {
         hobby: row.hobby,
         family: row.family_preferences,
         goal: row.relationship_goals,
-        updatedDate: row.date_updated
-          ? new Date(row.date_updated).toISOString().slice(0, 10)
-          : null
+        updatedDate: formatDateOnly(row.date_updated)
       }
     });
 
@@ -738,13 +753,15 @@ fastify.get('/api/admin/finances', async (request, reply) => {
 // ADMIN: GET ALL TICKETS
 fastify.get('/api/admin/tickets', async (request, reply) => {
   try {
-    if (!request.session.userId) {
+    const userId = request.session.userId;
+
+    if (!userId) {
       return reply.code(401).send({
         message: 'Please log in first.'
       });
     }
 
-    const admin = await getAdminUser(request.session.userId);
+    const admin = await getAdminUser(userId);
 
     if (!admin) {
       return reply.code(403).send({
@@ -761,26 +778,174 @@ fastify.get('/api/admin/tickets', async (request, reply) => {
         reported.display_name AS reportedName,
         t.category,
         t.reason,
-        t.ticket_status AS ticketStatus,
-        t.date_issued AS dateIssued,
-        t.date_resolved AS dateResolved,
-        t.action_taken AS actionTaken
+        t.ticket_status AS status,
+        t.date_issued AS date,
+        t.date_resolved AS resolvedDate,
+        t.action_taken AS action
        FROM tickets t
        LEFT JOIN profiles reporter
          ON t.reporter_id = reporter.user_id
        LEFT JOIN profiles reported
          ON t.reported_id = reported.user_id
-       ORDER BY t.ticket_id`
-
+       ORDER BY t.ticket_id DESC`
     );
 
-    return reply.send({ tickets: rows });
+    const tickets = rows.map((ticket) => ({
+      ...ticket,
+      id: Number(ticket.id),
+      reporterId: Number(ticket.reporterId),
+      reportedId: Number(ticket.reportedId),
+      date: formatDateOnly(ticket.date),
+      resolvedDate: formatDateOnly(ticket.resolvedDate)
+    }));
+
+    return reply.send({ tickets });
 
   } catch (error) {
     fastify.log.error(error);
 
     return reply.code(500).send({
       message: 'Unable to load ticket records.'
+    });
+  }
+});
+
+// ADMIN: UPDATE TICKET
+fastify.put('/api/admin/tickets/:id', async (request, reply) => {
+  try {
+    const userId = request.session.userId;
+
+    if (!userId) {
+      return reply.code(401).send({
+        message: 'Please log in first.'
+      });
+    }
+
+    const admin = await getAdminUser(userId);
+
+    if (!admin) {
+      return reply.code(403).send({
+        message: 'Admin access required.'
+      });
+    }
+
+    const ticketId = Number(request.params.id);
+    const { status, action, reason } = request.body || {};
+
+    if (!Number.isInteger(ticketId) || ticketId <= 0) {
+      return reply.code(400).send({
+        message: 'Invalid ticket ID.'
+      });
+    }
+
+    const validStatuses = ['Open', 'Pending', 'Resolved'];
+
+    if (!validStatuses.includes(status)) {
+      return reply.code(400).send({
+        message: 'Invalid ticket status.'
+      });
+    }
+
+    if (typeof reason !== 'string' || !reason.trim()) {
+      return reply.code(400).send({
+        message: 'Ticket reason cannot be empty.'
+      });
+    }
+
+    const [existing] = await connection.execute(
+      `SELECT ticket_id
+       FROM tickets
+       WHERE ticket_id = ?`,
+      [ticketId]
+    );
+
+    if (existing.length === 0) {
+      return reply.code(404).send({
+        message: 'Ticket not found.'
+      });
+    }
+
+    await connection.execute(
+      `UPDATE tickets
+       SET
+         ticket_status = ?,
+         action_taken = ?,
+         reason = ?,
+         date_resolved = CASE
+           WHEN ? = 'Resolved' THEN COALESCE(date_resolved, CURDATE())
+           ELSE NULL
+         END
+       WHERE ticket_id = ?`,
+      [
+        status,
+        action || null,
+        reason.trim(),
+        status,
+        ticketId
+      ]
+    );
+
+    return reply.send({
+      message: 'Ticket updated successfully.'
+    });
+
+  } catch (error) {
+    request.log.error(error);
+
+    return reply.code(500).send({
+      message: 'Unable to update ticket.'
+    });
+  }
+});
+
+// ADMIN: DELETE TICKET
+fastify.delete('/api/admin/tickets/:id', async (request, reply) => {
+  try {
+    const userId = request.session.userId;
+
+    if (!userId) {
+      return reply.code(401).send({
+        message: 'Please log in first.'
+      });
+    }
+
+    const admin = await getAdminUser(userId);
+
+    if (!admin) {
+      return reply.code(403).send({
+        message: 'Admin access required.'
+      });
+    }
+
+    const ticketId = Number(request.params.id);
+
+    if (!Number.isInteger(ticketId) || ticketId <= 0) {
+      return reply.code(400).send({
+        message: 'Invalid ticket ID.'
+      });
+    }
+
+    const [result] = await connection.execute(
+      `DELETE FROM tickets
+       WHERE ticket_id = ?`,
+      [ticketId]
+    );
+
+    if (result.affectedRows === 0) {
+      return reply.code(404).send({
+        message: 'Ticket not found.'
+      });
+    }
+
+    return reply.send({
+      message: 'Ticket deleted successfully.'
+    });
+
+  } catch (error) {
+    request.log.error(error);
+
+    return reply.code(500).send({
+      message: 'Unable to delete ticket.'
     });
   }
 });
@@ -865,7 +1030,7 @@ fastify.put('/api/interests', async (request, reply) => {
       interests: {
         userId,
         ...interests,
-        updatedDate: new Date().toISOString().slice(0, 10)
+        updatedDate: formatDateOnly(new Date())
       }
     });
 
@@ -951,6 +1116,403 @@ fastify.put('/api/password', async (request, reply) => {
 
     return reply.code(500).send({
       message: 'Unable to change password.'
+    });
+  }
+});
+
+// SUBMIT REPORT / CREATE TICKET
+fastify.post('/api/tickets', async (request, reply) => {
+  try {
+    const reporterId = request.session.userId;
+
+    if (!reporterId) {
+      return reply.code(401).send({
+        message: 'Please log in first.'
+      });
+    }
+
+    const { reportedId, category, reason } = request.body || {};
+
+    if (!reportedId || !category || !reason?.trim()) {
+      return reply.code(400).send({
+        message: 'Reported user, category, and reason are required.'
+      });
+    }
+
+    const validCategories = [
+      'Abuse/Harrasment',
+      'Sexual Harassment',
+      'Inappropriate Name',
+      'Racism/Sexism',
+      'Other'
+    ];
+
+    if (!validCategories.includes(category)) {
+      return reply.code(400).send({
+        message: 'Invalid report category.'
+      });
+    }
+
+    if (!Number.isInteger(Number(reportedId))) {
+      return reply.code(400).send({
+        message: 'Invalid reported user ID.'
+      });
+    }
+
+    if (Number(reportedId) === reporterId) {
+      return reply.code(400).send({
+        message: 'You cannot report your own account.'
+      });
+    }
+
+    const reporter = await getRegularUser(reporterId);
+
+    if (!reporter) {
+      return reply.code(403).send({
+        message: 'Your account cannot submit reports.'
+      });
+    }
+
+    const [reportedRows] = await connection.execute(
+      `SELECT user_id
+       FROM profiles
+       WHERE user_id = ?`,
+      [Number(reportedId)]
+    );
+
+    if (reportedRows.length === 0) {
+      return reply.code(404).send({
+        message: 'Reported account not found.'
+      });
+    }
+
+    const [result] = await connection.execute(
+      `INSERT INTO tickets (
+        reporter_id,
+        reported_id,
+        category,
+        reason,
+        ticket_status,
+        date_issued
+      )
+      VALUES (?, ?, ?, ?, 'Open', NOW())`,
+      [
+        reporterId,
+        Number(reportedId),
+        category,
+        reason.trim()
+      ]
+    );
+
+    return reply.code(201).send({
+      message: 'Report submitted successfully.',
+      ticket: {
+        id: result.insertId,
+        reporterId,
+        reportedId: Number(reportedId),
+        category,
+        reason: reason.trim(),
+        status: 'Open',
+        date: formatDateOnly(new Date()),
+        resolvedDate: null,
+        action: null
+      }
+    });
+
+  } catch (error) {
+    fastify.log.error(error);
+
+    return reply.code(500).send({
+      message: 'Unable to submit report.'
+    });
+  }
+});
+
+// GET CURRENT USER'S TICKETS
+fastify.get('/api/tickets', async (request, reply) => {
+  try {
+    const userId = request.session.userId;
+
+    if (!userId) {
+      return reply.code(401).send({
+        message: 'Please log in first.'
+      });
+    }
+
+    const user = await getRegularUser(userId);
+
+    if (!user) {
+      return reply.code(403).send({
+        message: 'Access denied.'
+      });
+    }
+
+    const [rows] = await connection.execute(
+      `SELECT
+        t.ticket_id AS id,
+        t.reporter_id AS reporterId,
+        t.reported_id AS reportedId,
+        p.display_name AS reportedName,
+        t.category,
+        t.reason,
+        t.ticket_status AS status,
+        t.date_issued AS date,
+        t.date_resolved AS resolvedDate,
+        t.action_taken AS action
+       FROM tickets t
+       LEFT JOIN profiles p
+         ON t.reported_id = p.user_id
+       WHERE t.reporter_id = ?
+       ORDER BY t.ticket_id DESC`,
+      [userId]
+    );
+
+    const tickets = rows.map((ticket) => ({
+      ...ticket,
+      id: Number(ticket.id),
+      reporterId: Number(ticket.reporterId),
+      reportedId: Number(ticket.reportedId),
+      date: formatDateOnly(ticket.date),
+      resolvedDate: formatDateOnly(ticket.resolvedDate)
+    }));
+
+    return reply.send({ tickets });
+
+  } catch (error) {
+    request.log.error(error);
+
+    return reply.code(500).send({
+      message: 'Unable to retrieve your tickets.'
+    });
+  }
+});
+
+// GET AVAILABLE MATCHES WITH WEIGHTED COMPATIBILITY
+fastify.get('/api/matches', async (request, reply) => {
+  try {
+    const userId = request.session.userId;
+    const year = request.query.year
+      ? Number(request.query.year)
+      : null;
+
+    if (!userId) {
+      return reply.code(401).send({
+        message: 'Please log in first.'
+      });
+    }
+
+    if (
+      year !== null &&
+      (!Number.isInteger(year) ||
+        year < 1900 ||
+        year > new Date().getFullYear())
+    ) {
+      return reply.code(400).send({
+        message: 'Invalid reporting year.'
+      });
+    }
+
+    const [currentUserRows] = await connection.execute(
+      `SELECT
+        p.user_id,
+        p.birthyear,
+        p.gender,
+        p.access,
+        p.account_status,
+        i.sexual_orientation,
+        i.preferred_school,
+        i.relationship_goals
+       FROM profiles p
+       INNER JOIN interests i
+         ON p.user_id = i.user_id
+       WHERE p.user_id = ?`,
+      [userId]
+    );
+
+    if (currentUserRows.length === 0) {
+      return reply.code(403).send({
+        message: 'Your profile or interest records could not be found.'
+      });
+    }
+
+    const currentUser = currentUserRows[0];
+    const currentYear = new Date().getFullYear();
+
+    if (
+      currentUser.access ||
+      currentUser.account_status !== 'Active' ||
+      Number(currentUser.birthyear) > currentYear - 18
+    ) {
+      return reply.code(403).send({
+        message: 'Only eligible active users can access matches.'
+      });
+    }
+
+    const yearCondition = year !== null
+      ? `AND i.date_updated >= ?
+         AND i.date_updated < ?`
+      : '';
+
+    const parameters = [
+      userId,
+      userId,
+      currentYear - 18
+    ];
+
+    if (year !== null) {
+      parameters.push(
+        `${year}-01-01`,
+        `${year + 1}-01-01`
+      );
+    }
+
+    if (year !== null) {
+      parameters.push(`${year}-01-01`, `${year + 1}-01-01`);
+    }
+
+    const [rows] = await connection.execute(
+      `SELECT
+        p.user_id AS id,
+        p.display_name AS name,
+        p.birthyear AS birthYear,
+        p.gender,
+        p.school,
+        p.premium_status AS isPremium,
+        p.account_status AS accountStatus,
+
+        i.sexual_orientation AS orientation,
+        i.preferred_school AS prefSchool,
+        i.sport,
+        i.hobby,
+        i.family_preferences AS family,
+        i.relationship_goals AS goal,
+        i.date_updated AS updatedDate,
+
+        (
+          CASE
+            WHEN
+              i.preferred_school = current_profile.school
+              AND current_interest.preferred_school = p.school
+            THEN 3
+            ELSE 0
+          END
+          +
+          CASE
+            WHEN
+              i.relationship_goals =
+              current_interest.relationship_goals
+            THEN 3
+            ELSE 0
+          END
+          +
+          CASE
+            WHEN i.sport = current_interest.sport
+            THEN 1
+            ELSE 0
+          END
+          +
+          CASE
+            WHEN i.hobby = current_interest.hobby
+            THEN 1
+            ELSE 0
+          END
+          +
+          CASE
+            WHEN i.family_preferences =
+              current_interest.family_preferences
+            THEN 1
+            ELSE 0
+          END
+        ) AS compatibilityPoints
+
+       FROM profiles p
+
+       INNER JOIN interests i
+         ON p.user_id = i.user_id
+
+       INNER JOIN profiles current_profile
+         ON current_profile.user_id = ?
+
+       INNER JOIN interests current_interest
+         ON current_interest.user_id = current_profile.user_id
+
+       WHERE p.user_id != ?
+         AND p.access = FALSE
+         AND p.account_status = 'Active'
+         AND p.birthyear <= ?
+
+         ${yearCondition}
+
+         -- CURRENT USER MUST BE COMPATIBLE WITH CANDIDATE
+         AND (
+           current_interest.sexual_orientation
+             IN ('Bisexual', 'Pansexual', 'Queer', 'Asexual')
+
+           OR (
+             current_interest.sexual_orientation = 'Straight'
+             AND (
+               (current_profile.gender = 'Male' AND p.gender = 'Female')
+               OR
+               (current_profile.gender = 'Female' AND p.gender = 'Male')
+             )
+           )
+
+           OR (
+             current_interest.sexual_orientation = 'Homosexual'
+             AND current_profile.gender = p.gender
+           )
+         )
+
+         -- CANDIDATE MUST ALSO BE COMPATIBLE WITH CURRENT USER
+         AND (
+           i.sexual_orientation
+             IN ('Bisexual', 'Pansexual', 'Queer', 'Asexual')
+
+           OR (
+             i.sexual_orientation = 'Straight'
+             AND (
+               (p.gender = 'Male' AND current_profile.gender = 'Female')
+               OR
+               (p.gender = 'Female' AND current_profile.gender = 'Male')
+             )
+           )
+
+           OR (
+             i.sexual_orientation = 'Homosexual'
+             AND p.gender = current_profile.gender
+           )
+         )
+
+       ORDER BY compatibilityPoints DESC, p.user_id ASC`,
+      parameters
+    );
+
+    const matches = rows.map((row) => {
+      const points = Number(row.compatibilityPoints);
+
+      return {
+        ...row,
+        id: Number(row.id),
+        birthYear: Number(row.birthYear),
+        isPremium: Boolean(row.isPremium),
+        compatibilityPoints: points,
+        compatibilityScore: Number(
+          ((points / 9) * 100).toFixed(2)
+        ),
+        updatedDate: formatDateOnly(row.updatedDate)
+      };
+    });
+
+    return reply.send({
+      matches,
+      reportingYear: year
+    });
+
+  } catch (error) {
+    request.log.error(error);
+
+    return reply.code(500).send({
+      message: 'Unable to generate compatibility matches.'
     });
   }
 });
