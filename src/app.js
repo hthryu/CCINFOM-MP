@@ -142,7 +142,7 @@ fastify.post('/api/signup', async (request, reply) => {
 
     if (
       !Number.isInteger(year) ||
-      year > currentYear - 18 ||
+      year >= currentYear - 18 ||
       year < 1900
     ) {
       return reply.code(400).send({
@@ -634,6 +634,67 @@ async function getRegularUser(userId) {
   return user;
 }
 
+// GET CURRENT USER'S TICKETS
+fastify.get('/api/tickets', async (request, reply) => {
+  try {
+    const userId = request.session.userId;
+
+    if (!userId) {
+      return reply.code(401).send({
+        message: 'Please log in first.'
+      });
+    }
+
+    const user = await getRegularUser(userId);
+
+    if (!user) {
+      return reply.code(403).send({
+        message: 'Access denied.'
+      });
+    }
+
+    const [rows] = await connection.execute(
+      `SELECT
+        t.ticket_id AS id,
+        t.reporter_id AS reporterId,
+        t.reported_id AS reportedId,
+        reported.display_name AS reportedName,
+        t.category,
+        t.reason,
+        t.ticket_status AS status,
+        t.date_issued AS date,
+        t.date_resolved AS resolvedDate,
+        t.action_taken AS action
+       FROM tickets t
+       LEFT JOIN profiles reported
+         ON t.reported_id = reported.user_id
+       WHERE t.reporter_id = ?
+       ORDER BY t.ticket_id DESC`,
+      [userId]
+    );
+
+    const userTickets = rows.map((ticket) => ({
+      ...ticket,
+      id: Number(ticket.id),
+      reporterId: Number(ticket.reporterId),
+      reportedId: Number(ticket.reportedId),
+      date: formatDateOnly(ticket.date),
+      resolvedDate: formatDateOnly(ticket.resolvedDate)
+    }));
+
+    return reply.send({
+      tickets: userTickets
+    });
+
+  } catch (error) {
+    request.log.error(error);
+
+    return reply.code(500).send({
+      message: 'Unable to load your tickets.'
+    });
+  }
+});
+
 async function getAdminUser(userId) {
   const [rows] = await connection.execute(
     `SELECT user_id, access, account_status
@@ -730,13 +791,13 @@ fastify.get('/api/admin/finances', async (request, reply) => {
         p.display_name AS username,
         p.email,
         f.amount,
-        f.payment_status AS paymentStatus,
-        f.payment_method AS paymentMethod,
-        f.date_paid AS datePaid,
+        f.payment_status AS status,
+        f.payment_method AS method,
+        f.date_paid AS date,
         f.purpose
-       FROM finances f
-       LEFT JOIN profiles p ON f.user_id = p.user_id
-       ORDER BY f.payment_id`
+      FROM finances f
+      LEFT JOIN profiles p ON f.user_id = p.user_id
+      ORDER BY f.payment_id`
     );
 
     return reply.send({ finances: rows });
@@ -950,6 +1011,480 @@ fastify.delete('/api/admin/tickets/:id', async (request, reply) => {
   }
 });
 
+// Helper: safely convert frontend boolean values
+function parseBoolean(value) {
+  if (value === true || value === 1 || value === '1' || value === 'true') {
+    return true;
+  }
+
+  if (value === false || value === 0 || value === '0' || value === 'false') {
+    return false;
+  }
+
+  return null;
+}
+
+// ADMIN: UPDATE PROFILE
+fastify.put('/api/admin/profiles/:id', async (request, reply) => {
+  try {
+    const admin = await getAdminUser(request.session.userId);
+
+    if (!admin) {
+      return reply.code(403).send({
+        message: 'Admin access required.'
+      });
+    }
+
+    const id = Number(request.params.id);
+    const {
+      name,
+      accountStatus,
+      access,
+      isPremium
+    } = request.body || {};
+
+    const validStatuses = ['Active', 'Inactive', 'On-hold', 'Banned'];
+    const adminAccess = parseBoolean(access);
+    const premiumStatus = parseBoolean(isPremium);
+
+    if (!Number.isInteger(id) || id <= 0) {
+      return reply.code(400).send({ message: 'Invalid profile ID.' });
+    }
+
+    if (
+      typeof name !== 'string' ||
+      !name.trim() ||
+      name.trim().length > 30
+    ) {
+      return reply.code(400).send({
+        message: 'Display name must be between 1 and 30 characters.'
+      });
+    }
+
+    if (!validStatuses.includes(accountStatus)) {
+      return reply.code(400).send({
+        message: 'Invalid account status.'
+      });
+    }
+
+    if (adminAccess === null || premiumStatus === null) {
+      return reply.code(400).send({
+        message: 'Invalid access or premium status.'
+      });
+    }
+
+    const [result] = await connection.execute(
+      `UPDATE profiles
+       SET display_name = ?,
+           account_status = ?,
+           access = ?,
+           premium_status = ?
+       WHERE user_id = ?`,
+      [
+        name.trim(),
+        accountStatus,
+        adminAccess,
+        premiumStatus,
+        id
+      ]
+    );
+
+    if (result.affectedRows === 0) {
+      const [existing] = await connection.execute(
+        'SELECT user_id FROM profiles WHERE user_id = ?',
+        [id]
+      );
+
+      if (existing.length === 0) {
+        return reply.code(404).send({
+          message: 'Profile not found.'
+        });
+      }
+    }
+
+    return reply.send({
+      message: 'Profile updated successfully.'
+    });
+
+  } catch (error) {
+    if (error.code === 'ER_DUP_ENTRY') {
+      return reply.code(409).send({
+        message: 'That display name is already taken.'
+      });
+    }
+
+    request.log.error(error);
+
+    return reply.code(500).send({
+      message: 'Unable to update profile.'
+    });
+  }
+});
+
+// ADMIN: DELETE PROFILE
+fastify.delete('/api/admin/profiles/:id', async (request, reply) => {
+  const admin = await getAdminUser(request.session.userId);
+
+  if (!admin) {
+    return reply.code(403).send({
+      success: false,
+      message: 'Admin access required.'
+    });
+  }
+
+  const userId = Number.parseInt(request.params.id, 10);
+
+  if (!Number.isInteger(userId) || userId <= 0) {
+    return reply.code(400).send({
+      success: false,
+      message: 'Invalid profile ID.'
+    });
+  }
+
+  if (Number(userId) === Number(request.session.userId)) {
+    return reply.code(400).send({
+      success: false,
+      message: 'You cannot delete your own admin account.'
+    });
+  }
+
+  let db;
+
+  try {
+    db = await connection.getConnection();
+    await db.beginTransaction();
+
+    // Check whether the profile exists.
+    const [profiles] = await db.execute(
+      'SELECT user_id FROM profiles WHERE user_id = ?',
+      [userId]
+    );
+
+    if (profiles.length === 0) {
+      await db.rollback();
+
+      return reply.code(404).send({
+        success: false,
+        message: 'Profile not found.'
+      });
+    }
+
+    // Delete tickets involving this user.
+    await db.execute(
+      'DELETE FROM tickets WHERE reporter_id = ? OR reported_id = ?',
+      [userId, userId]
+    );
+
+    // Delete financial records.
+    await db.execute(
+      'DELETE FROM finances WHERE user_id = ?',
+      [userId]
+    );
+
+    // Delete interests.
+    await db.execute(
+      'DELETE FROM interests WHERE user_id = ?',
+      [userId]
+    );
+
+    // Permanently delete the profile.
+    await db.execute(
+      'DELETE FROM profiles WHERE user_id = ?',
+      [userId]
+    );
+
+    await db.commit();
+
+    return {
+      success: true,
+      message: 'Profile and related records permanently deleted.'
+    };
+
+  } catch (error) {
+    if (db) {
+      await db.rollback();
+    }
+
+    fastify.log.error(error);
+
+    return reply.code(500).send({
+      success: false,
+      message: 'Unable to permanently delete profile.'
+    });
+
+  } finally {
+    if (db) {
+      db.release();
+    }
+  }
+});
+
+// ADMIN: UPDATE INTERESTS
+fastify.put('/api/admin/interests/:id', async (request, reply) => {
+  try {
+    const admin = await getAdminUser(request.session.userId);
+
+    if (!admin) {
+      return reply.code(403).send({
+        message: 'Admin access required.'
+      });
+    }
+
+    const id = Number(request.params.id);
+
+    if (!Number.isInteger(id) || id <= 0) {
+      return reply.code(400).send({
+        message: 'Invalid user ID.'
+      });
+    }
+
+    const {
+      orientation,
+      prefSchool,
+      sport,
+      hobby,
+      family,
+      goal
+    } = request.body || {};
+
+    const values = {
+      orientation,
+      prefSchool,
+      sport,
+      hobby,
+      family,
+      goal
+    };
+
+    for (const [field, value] of Object.entries(values)) {
+      if (
+        typeof value !== 'string' ||
+        !INTEREST_OPTIONS[field].includes(value)
+      ) {
+        return reply.code(400).send({
+          message: `Invalid value for ${field}.`
+        });
+      }
+    }
+
+    const [result] = await connection.execute(
+      `UPDATE interests
+       SET sexual_orientation = ?,
+           preferred_school = ?,
+           sport = ?,
+           hobby = ?,
+           family_preferences = ?,
+           relationship_goals = ?,
+           date_updated = CURDATE()
+       WHERE user_id = ?`,
+      [
+        orientation,
+        prefSchool,
+        sport,
+        hobby,
+        family,
+        goal,
+        id
+      ]
+    );
+
+    if (result.affectedRows === 0) {
+      const [existing] = await connection.execute(
+        'SELECT user_id FROM interests WHERE user_id = ?',
+        [id]
+      );
+
+      if (existing.length === 0) {
+        return reply.code(404).send({
+          message: 'Interest record not found.'
+        });
+      }
+    }
+
+    return reply.send({
+      message: 'Interest record updated successfully.'
+    });
+
+  } catch (error) {
+    request.log.error(error);
+
+    return reply.code(500).send({
+      message: 'Unable to update interest record.'
+    });
+  }
+});
+
+// ADMIN: DELETE INTERESTS
+fastify.delete('/api/admin/interests/:id', async (request, reply) => {
+  try {
+    const admin = await getAdminUser(request.session.userId);
+
+    if (!admin) {
+      return reply.code(403).send({
+        message: 'Admin access required.'
+      });
+    }
+
+    const id = Number(request.params.id);
+
+    if (!Number.isInteger(id) || id <= 0) {
+      return reply.code(400).send({
+        message: 'Invalid user ID.'
+      });
+    }
+
+    const [result] = await connection.execute(
+      'DELETE FROM interests WHERE user_id = ?',
+      [id]
+    );
+
+    if (result.affectedRows === 0) {
+      return reply.code(404).send({
+        message: 'Interest record not found.'
+      });
+    }
+
+    return reply.send({
+      message: 'Interest record deleted successfully.'
+    });
+
+  } catch (error) {
+    request.log.error(error);
+
+    return reply.code(500).send({
+      message: 'Unable to delete interest record.'
+    });
+  }
+});
+
+// ADMIN: UPDATE FINANCE
+fastify.put('/api/admin/finances/:id', async (request, reply) => {
+  try {
+    const admin = await getAdminUser(request.session.userId);
+
+    if (!admin) {
+      return reply.code(403).send({
+        message: 'Admin access required.'
+      });
+    }
+
+    const id = Number(request.params.id);
+    const { amount, status, method } = request.body || {};
+
+    const paymentStatus = parseBoolean(status);
+
+    const validMethods = [
+      'Credit Card',
+      'Debit Card',
+      'E-Wallet',
+      'Online'
+    ];
+
+    if (!Number.isInteger(id) || id <= 0) {
+      return reply.code(400).send({
+        message: 'Invalid payment ID.'
+      });
+    }
+
+    if (
+      amount === undefined ||
+      !Number.isFinite(Number(amount)) ||
+      Number(amount) <= 0
+    ) {
+      return reply.code(400).send({
+        message: 'Amount must be greater than zero.'
+      });
+    }
+
+    if (paymentStatus === null || !validMethods.includes(method)) {
+      return reply.code(400).send({
+        message: 'Invalid payment status or method.'
+      });
+    }
+
+    const [result] = await connection.execute(
+      `UPDATE finances
+       SET amount = ?,
+           payment_status = ?,
+           payment_method = ?
+       WHERE payment_id = ?`,
+      [
+        Number(amount),
+        paymentStatus,
+        method,
+        id
+      ]
+    );
+
+    if (result.affectedRows === 0) {
+      const [existing] = await connection.execute(
+        'SELECT payment_id FROM finances WHERE payment_id = ?',
+        [id]
+      );
+
+      if (existing.length === 0) {
+        return reply.code(404).send({
+          message: 'Payment record not found.'
+        });
+      }
+    }
+
+    return reply.send({
+      message: 'Payment record updated successfully.'
+    });
+
+  } catch (error) {
+    request.log.error(error);
+
+    return reply.code(500).send({
+      message: 'Unable to update payment record.'
+    });
+  }
+});
+
+// ADMIN: DELETE FINANCE
+fastify.delete('/api/admin/finances/:id', async (request, reply) => {
+  try {
+    const admin = await getAdminUser(request.session.userId);
+
+    if (!admin) {
+      return reply.code(403).send({
+        message: 'Admin access required.'
+      });
+    }
+
+    const id = Number(request.params.id);
+
+    if (!Number.isInteger(id) || id <= 0) {
+      return reply.code(400).send({
+        message: 'Invalid payment ID.'
+      });
+    }
+
+    const [result] = await connection.execute(
+      'DELETE FROM finances WHERE payment_id = ?',
+      [id]
+    );
+
+    if (result.affectedRows === 0) {
+      return reply.code(404).send({
+        message: 'Payment record not found.'
+      });
+    }
+
+    return reply.send({
+      message: 'Payment record deleted successfully.'
+    });
+
+  } catch (error) {
+    request.log.error(error);
+
+    return reply.code(500).send({
+      message: 'Unable to delete payment record.'
+    });
+  }
+});
+
 fastify.put('/api/interests', async (request, reply) => {
   try {
     const userId = request.session.userId;
@@ -1120,6 +1655,7 @@ fastify.put('/api/password', async (request, reply) => {
   }
 });
 
+// GET CURRENT USER'S TICKETS
 // SUBMIT REPORT / CREATE TICKET
 fastify.post('/api/tickets', async (request, reply) => {
   try {
@@ -1132,12 +1668,7 @@ fastify.post('/api/tickets', async (request, reply) => {
     }
 
     const { reportedId, category, reason } = request.body || {};
-
-    if (!reportedId || !category || !reason?.trim()) {
-      return reply.code(400).send({
-        message: 'Reported user, category, and reason are required.'
-      });
-    }
+    const targetId = Number(reportedId);
 
     const validCategories = [
       'Abuse/Harrasment',
@@ -1147,19 +1678,20 @@ fastify.post('/api/tickets', async (request, reply) => {
       'Other'
     ];
 
-    if (!validCategories.includes(category)) {
+    if (
+      !Number.isInteger(targetId) ||
+      targetId <= 0 ||
+      typeof category !== 'string' ||
+      !validCategories.includes(category) ||
+      typeof reason !== 'string' ||
+      !reason.trim()
+    ) {
       return reply.code(400).send({
-        message: 'Invalid report category.'
+        message: 'Please provide a valid reported user, category, and reason.'
       });
     }
 
-    if (!Number.isInteger(Number(reportedId))) {
-      return reply.code(400).send({
-        message: 'Invalid reported user ID.'
-      });
-    }
-
-    if (Number(reportedId) === reporterId) {
+    if (targetId === Number(reporterId)) {
       return reply.code(400).send({
         message: 'You cannot report your own account.'
       });
@@ -1177,7 +1709,7 @@ fastify.post('/api/tickets', async (request, reply) => {
       `SELECT user_id
        FROM profiles
        WHERE user_id = ?`,
-      [Number(reportedId)]
+      [targetId]
     );
 
     if (reportedRows.length === 0) {
@@ -1198,91 +1730,23 @@ fastify.post('/api/tickets', async (request, reply) => {
       VALUES (?, ?, ?, ?, 'Open', NOW())`,
       [
         reporterId,
-        Number(reportedId),
+        targetId,
         category,
         reason.trim()
       ]
     );
 
     return reply.code(201).send({
+      success: true,
       message: 'Report submitted successfully.',
-      ticket: {
-        id: result.insertId,
-        reporterId,
-        reportedId: Number(reportedId),
-        category,
-        reason: reason.trim(),
-        status: 'Open',
-        date: formatDateOnly(new Date()),
-        resolvedDate: null,
-        action: null
-      }
+      ticketId: result.insertId
     });
-
-  } catch (error) {
-    fastify.log.error(error);
-
-    return reply.code(500).send({
-      message: 'Unable to submit report.'
-    });
-  }
-});
-
-// GET CURRENT USER'S TICKETS
-fastify.get('/api/tickets', async (request, reply) => {
-  try {
-    const userId = request.session.userId;
-
-    if (!userId) {
-      return reply.code(401).send({
-        message: 'Please log in first.'
-      });
-    }
-
-    const user = await getRegularUser(userId);
-
-    if (!user) {
-      return reply.code(403).send({
-        message: 'Access denied.'
-      });
-    }
-
-    const [rows] = await connection.execute(
-      `SELECT
-        t.ticket_id AS id,
-        t.reporter_id AS reporterId,
-        t.reported_id AS reportedId,
-        p.display_name AS reportedName,
-        t.category,
-        t.reason,
-        t.ticket_status AS status,
-        t.date_issued AS date,
-        t.date_resolved AS resolvedDate,
-        t.action_taken AS action
-       FROM tickets t
-       LEFT JOIN profiles p
-         ON t.reported_id = p.user_id
-       WHERE t.reporter_id = ?
-       ORDER BY t.ticket_id DESC`,
-      [userId]
-    );
-
-    const tickets = rows.map((ticket) => ({
-      ...ticket,
-      id: Number(ticket.id),
-      reporterId: Number(ticket.reporterId),
-      reportedId: Number(ticket.reportedId),
-      date: formatDateOnly(ticket.date),
-      resolvedDate: formatDateOnly(ticket.resolvedDate)
-    }));
-
-    return reply.send({ tickets });
 
   } catch (error) {
     request.log.error(error);
 
     return reply.code(500).send({
-      message: 'Unable to retrieve your tickets.'
+      message: 'Unable to submit report.'
     });
   }
 });
@@ -1341,7 +1805,7 @@ fastify.get('/api/matches', async (request, reply) => {
     if (
       currentUser.access ||
       currentUser.account_status !== 'Active' ||
-      Number(currentUser.birthyear) > currentYear - 18
+      Number(currentUser.birthyear) >= currentYear - 18
     ) {
       return reply.code(403).send({
         message: 'Only eligible active users can access matches.'
@@ -1364,10 +1828,6 @@ fastify.get('/api/matches', async (request, reply) => {
         `${year}-01-01`,
         `${year + 1}-01-01`
       );
-    }
-
-    if (year !== null) {
-      parameters.push(`${year}-01-01`, `${year + 1}-01-01`);
     }
 
     const [rows] = await connection.execute(
@@ -1439,7 +1899,7 @@ fastify.get('/api/matches', async (request, reply) => {
        WHERE p.user_id != ?
          AND p.access = FALSE
          AND p.account_status = 'Active'
-         AND p.birthyear <= ?
+         AND p.birthyear < ?
 
          ${yearCondition}
 
@@ -1516,5 +1976,164 @@ fastify.get('/api/matches', async (request, reply) => {
     });
   }
 });
+
+// SIMULATED PREMIUM PURCHASE
+fastify.post('/api/premium/purchase', async (request, reply) => {
+  let db;
+
+  try {
+    const userId = request.session.userId;
+    const { paymentMethod } = request.body || {};
+
+    if (!userId) {
+      return reply.code(401).send({
+        message: 'Please log in first.'
+      });
+    }
+
+    const user = await getRegularUser(userId);
+
+    if (!user) {
+      return reply.code(403).send({
+        message: 'Access denied.'
+      });
+    }
+
+    const validMethods = [
+      'Credit Card',
+      'Debit Card',
+      'E-Wallet',
+      'Online'
+    ];
+
+    if (!validMethods.includes(paymentMethod)) {
+      return reply.code(400).send({
+        message: 'Invalid payment method.'
+      });
+    }
+
+    const [users] = await connection.execute(
+      `SELECT birthyear, premium_status
+       FROM profiles
+       WHERE user_id = ?`,
+      [userId]
+    );
+
+    const currentYear = new Date().getFullYear();
+
+    if (
+      users.length === 0 ||
+      Number(users[0].birthyear) >= currentYear - 18
+    ) {
+      return reply.code(403).send({
+        message: 'This feature is only available to eligible adult accounts.'
+      });
+    }
+
+    if (users[0].premium_status) {
+      return reply.code(409).send({
+        message: 'This account already has premium.'
+      });
+    }
+
+    db = await connection.getConnection();
+    await db.beginTransaction();
+
+    const premiumPrice = 299.00;
+
+    const [payment] = await db.execute(
+      `INSERT INTO finances (
+        user_id,
+        amount,
+        payment_status,
+        payment_method,
+        date_paid,
+        purpose
+      )
+      VALUES (?, ?, TRUE, ?, NOW(), TRUE)`,
+      [
+        userId,
+        premiumPrice,
+        paymentMethod
+      ]
+    );
+
+    await db.execute(
+      `UPDATE profiles
+       SET premium_status = TRUE
+       WHERE user_id = ?`,
+      [userId]
+    );
+
+    await db.commit();
+
+    return reply.code(201).send({
+      success: true,
+      message: 'Simulated premium purchase successful.',
+      payment: {
+        id: payment.insertId,
+        userId,
+        amount: premiumPrice,
+        status: true,
+        method: paymentMethod,
+        purpose: true
+      }
+    });
+
+  } catch (error) {
+    if (db) {
+      await db.rollback();
+    }
+
+    request.log.error(error);
+
+    return reply.code(500).send({
+      message: 'Unable to complete simulated premium purchase.'
+    });
+
+  } finally {
+    if (db) {
+      db.release();
+    }
+  }
+});
+
+function normalizePayment(payment) {
+  const paid =
+    payment.status === true ||
+    payment.status === 1 ||
+    payment.status === '1' ||
+    payment.status === 'Paid';
+
+  const premium =
+    payment.purpose === true ||
+    payment.purpose === 1 ||
+    payment.purpose === '1' ||
+    payment.purpose === 'Premium';
+
+  return {
+    ...payment,
+    amount: Number(payment.amount) || 0,
+    status: paid ? 'Paid' : (payment.status || 'Pending'),
+    purpose: premium ? 'Premium' : (payment.purpose || 'Other')
+  };
+}
+
+async function loadFinances() {
+  if (!state.user || state.user.access === 'Admin') return;
+
+  try {
+    const result = await apiRequest('/finances');
+    replaceArray(
+      payments,
+      (result.finances || []).map(normalizePayment)
+    );
+
+    if (state.page === 'finances') render();
+  } catch (error) {
+    console.error('Failed to load finances:', error);
+    toast(error.message || 'Unable to load payment records.');
+  }
+}
 
 start();

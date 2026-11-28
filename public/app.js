@@ -4,7 +4,7 @@
 // Sections:
 //   1. Constants and mock data   (users, payments, tickets)
 //   2. App state
-//   3. Small helpers             (toast, modal, form fields...)
+//   3. Small helpers          
 //   4. Rendering shell           (sidebar + page switching)
 //   5. Auth                      (log in, sign up)
 //   6. Profile and matches
@@ -68,20 +68,27 @@ async function apiRequest(endpoint, method = 'GET', data = null) {
     method,
     credentials: 'include',
     headers: {
-      'Content-Type': 'application/json'
+      Accept: 'application/json'
     }
   };
 
   if (data !== null) {
+    options.headers['Content-Type'] = 'application/json';
     options.body = JSON.stringify(data);
   }
 
-  const response = await fetch(`${API_URL}${endpoint}`, options);
+  let response;
+
+  try {
+    response = await fetch(`${API_URL}${endpoint}`, options);
+  } catch (error) {
+    throw new Error('Cannot connect to the server. Check that your backend is running.');
+  }
 
   const result = await response.json().catch(() => ({}));
 
   if (!response.ok) {
-    throw new Error(result.message || `Request failed: ${response.status}`);
+    throw new Error(result.message || `Request failed (${response.status}).`);
   }
 
   return result;
@@ -112,6 +119,44 @@ function replaceArray(target, records) {
   target.splice(0, target.length, ...records);
 }
 
+function normalizePayment(payment) {
+  const paid =
+    payment.status === true ||
+    payment.status === 1 ||
+    payment.status === '1' ||
+    payment.status === 'Paid';
+
+  const premium =
+    payment.purpose === true ||
+    payment.purpose === 1 ||
+    payment.purpose === '1' ||
+    payment.purpose === 'Premium';
+
+  return {
+    ...payment,
+    amount: Number(payment.amount) || 0,
+    status: paid ? 'Paid' : (payment.status || 'Pending'),
+    purpose: premium ? 'Premium' : (payment.purpose || 'Other')
+  };
+}
+
+async function loadFinances() {
+  if (!state.user || state.user.access === 'Admin') return;
+
+  try {
+    const result = await apiRequest('/finances');
+    replaceArray(
+      payments,
+      (result.finances || []).map(normalizePayment)
+    );
+
+    if (state.page === 'finances') render();
+  } catch (error) {
+    console.error('Failed to load finances:', error);
+    toast(error.message || 'Unable to load payment records.');
+  }
+}
+
 async function loadAdminData() {
   try {
     if (state.user?.access !== 'Admin') {
@@ -132,7 +177,7 @@ async function loadAdminData() {
 
     replaceArray(users, profileResult.profiles || []);
     replaceArray(interests, interestResult.interests || []);
-    replaceArray(payments, paymentResult.finances || []);
+    replaceArray(payments,(paymentResult.finances || []).map(normalizePayment));
     replaceArray(tickets, ticketResult.tickets || []);
 
     render();
@@ -231,16 +276,24 @@ function selectField(label, id, options, selected) {
 
 // Colored circle with the first letter of the name
 function avatar(user, sizeClass = '') {
-  const hue = (user.id * 47) % 360;
+  const id = Number(user?.id) || 0;
+  const name = String(user?.name || 'U');
+  const hue = (id * 47) % 360;
+
   return `
-    <div class="av ${sizeClass}" style="background:linear-gradient(135deg,hsl(${hue} 90% 62%),var(--pk))">
-      ${escapeHtml(user.name[0].toUpperCase())}
+    <div class="av ${sizeClass}"
+         style="background:linear-gradient(135deg,hsl(${hue} 90% 62%),var(--pk))">
+      ${escapeHtml(name[0].toUpperCase())}
     </div>`;
 }
 
 // "F · 2007 · DLSU"
 function metaLine(user) {
-  return `${user.gender} · ${user.birthYear} · ${user.school}`;
+  return [
+    user.gender || 'Not specified',
+    user.birthYear ?? '—',
+    user.school || 'Not specified'
+  ].join(' · ');
 }
 
 // Which badge color to use for a status word
@@ -596,8 +649,11 @@ async function handleLogin() {
     await loadInterests();
 
     if (state.user.access !== 'Admin') {
-      await loadMatches();
-      await loadTickets();
+      await Promise.all([
+        loadMatches(),
+        loadTickets(),
+        loadFinances()
+      ]);
     }
 
     state.matches = null;
@@ -628,6 +684,13 @@ function handleSignupStep1() {
 
   if (!birthYear || birthYear < 1900 || birthYear > new Date().getFullYear()) {
     toast('Enter a valid birth year');
+    return;
+  }
+
+  const currentYear = new Date().getFullYear();
+
+  if (birthYear > currentYear - 18) {
+    toast('Sulyap is only available to users aged 18 and above.');
     return;
   }
 
@@ -668,8 +731,11 @@ async function handleSignupDone() {
 
     state.user = loginResult.user;
     await loadInterests();
-    await loadMatches();
-    await loadTickets();
+    await Promise.all([
+      loadMatches(),
+      loadTickets(),
+      loadFinances()
+    ]);
     state.matches = null;
     state.page = 'home';
     state.signupDraft = {};
@@ -1064,60 +1130,56 @@ function openReportModal(userId) {
   `);
 }
 
-function openReportModal(userId) {
-  const user = users.find((u) => u.id === userId);
-  openModal(`
-    <h3>Report ${escapeHtml(user.name)}?</h3>
-    ${selectField('Category', 'reportCategory', REPORT_CATEGORIES)}
-    <label class="f">
-      <span>Details</span>
-      <textarea id="reportDetails" rows="4" placeholder="Tell us what happened"></textarea>
-    </label>
-    <div class="acts">
-      <button class="ghost" onclick="closeModal()">Cancel</button>
-      <button class="cta" onclick="submitReport(${userId})">Report user</button>
-    </div>`);
-}
-
 async function submitReport(reportedId) {
   const reason = valueOf('reportDetails').trim();
   const category = valueOf('reportCategory');
 
-  if (!reportedId || !reason) {
-    toast('Select a profile and provide details first.');
+  if (!state.user) {
+    toast('Please log in first.');
+    return;
+  }
+
+  if (
+    !Number.isInteger(Number(reportedId)) ||
+    Number(reportedId) === Number(state.user.id) ||
+    !reason ||
+    !REPORT_CATEGORIES.includes(category)
+  ) {
+    toast('Select another profile, a valid category, and provide details.');
     return;
   }
 
   try {
     const result = await apiRequest('/tickets', 'POST', {
-      reportedId,
+      reportedId: Number(reportedId),
       category,
       reason
     });
 
     closeModal();
 
-    if (state.user.access === 'Admin') {
-      await loadAdminData();
-    } else {
-      await loadTickets();
-    }
+    await loadTickets();
 
-    toast(result.message || 'Report filed successfully.');
-
+    toast(result.message || 'Ticket filed successfully.');
   } catch (error) {
     console.error('Failed to file ticket:', error);
-    toast(error.message || 'Unable to file report.');
+    toast(error.message || 'Unable to file ticket.');
   }
 }
 
 async function loadTickets() {
+  if (!state.user || state.user.access === 'Admin') {
+    return;
+  }
+
   try {
     const result = await apiRequest('/tickets');
 
     replaceArray(tickets, result.tickets || []);
 
-    render();
+    if (state.page === 'tickets') {
+      render();
+    }
 
   } catch (error) {
     console.error('Failed to load tickets:', error);
@@ -1216,6 +1278,10 @@ async function saveInterests() {
     Object.assign(state.user, result.interests);
 
     state.matches = null;
+    state.matchYearFilter = '';
+    state.matchUpdatedYear = '';
+
+    await loadMatches();
 
     closeModal();
     render();
@@ -1234,7 +1300,9 @@ async function saveInterests() {
 // ============================================================
 
 function renderTickets() {
-  const mine = tickets.filter((t) => t.reporterId === state.user.id);
+  const mine = tickets.filter(
+    (t) => Number(t.reporterId) === Number(state.user.id)
+  );
 
   const cards = mine.map((t, index) => `
     <div class="card" style="--i:${index}">
@@ -1261,36 +1329,62 @@ function renderTickets() {
     ${cards || emptyState}`;
 }
 
-function openFileTicketModal() {
-  const others = availableMatches
-    .filter((u) => Number(u.id) !== Number(state.user.id))
-    .map((u) => `${u.id} · ${u.name}`);
-
-  if (!others.length) {
-    toast('No available profiles to report.');
+async function openFileTicketModal() {
+  if (!state.user || state.user.access === 'Admin') {
+    toast('You cannot file a ticket using this account.');
     return;
   }
 
+  // Load the latest eligible profiles before displaying the form.
+  await loadMatches();
+
+  const others = allAvailableMatches
+    .filter((user) => Number(user.id) !== Number(state.user.id));
+
+  if (!others.length) {
+    toast('There are no eligible profiles available to report.');
+    return;
+  }
+
+  const options = others.map((user) => `${user.id} · ${user.name}`);
+
   openModal(`
     <h3>File ticket</h3>
-    ${selectField('Profile', 'ticketTarget', others)}
+
+    ${selectField('Profile', 'ticketTarget', options)}
     ${selectField('Category', 'reportCategory', REPORT_CATEGORIES)}
+
     <label class="f">
       <span>Details</span>
-      <textarea id="reportDetails" rows="4" placeholder="Type details here"></textarea>
+      <textarea id="reportDetails" rows="4"
+        placeholder="Describe the issue"></textarea>
     </label>
+
     <div class="acts">
       <button class="ghost" onclick="closeModal()">Cancel</button>
-      <button class="cta"
-        onclick="submitReport(parseInt(valueOf('ticketTarget'), 10))">
+      <button class="cta" onclick="submitTicketFromForm()">
         File ticket
       </button>
     </div>
   `);
 }
 
+function submitTicketFromForm() {
+  const selected = valueOf('ticketTarget');
+  const reportedId = Number.parseInt(selected, 10);
+
+  if (!Number.isInteger(reportedId)) {
+    toast('Please select a profile.');
+    return;
+  }
+
+  submitReport(reportedId);
+}
+
 function renderFinances() {
-  const mine = payments.filter((p) => p.userId === state.user.id);
+  const mine = payments.filter(
+    (p) => Number(p.userId) === Number(state.user.id)
+  );
 
   const rows = mine.map((p, index) => `
     <div class="item" style="--i:${index};cursor:default">
@@ -1330,9 +1424,9 @@ function renderPremium() {
       <div class="price">₱${PREMIUM_PRICE}</div>
       <div class="mut">One-time payment · lifetime account</div>
       <ul class="ft">
-        <li>Unlimited matches, swipe and like as much as you want</li>
-        <li>See who liked you</li>
-        <li>Priority: get seen more</li>
+        <li>View more than the three Basic matches</li>
+        <li>Access all eligible compatibility matches</li>
+        <li>Lifetime Premium status</li>
       </ul>
       <b>Secured payment</b>
       <div class="pay">${methodButtons}</div>
@@ -1340,23 +1434,57 @@ function renderPremium() {
     </div>`;
 }
 
-function buyPremium() {
-  payments.unshift({
-    id: nextId(),
-    userId: state.user.id,
-    amount: PREMIUM_PRICE,
-    method: state.payMethod,
-    status: 'Paid',
-    purpose: 'Premium',
-    date: TODAY,
-  });
-  state.user.isPremium = true;
+async function buyPremium() {
+  if (!state.user || state.user.access === 'Admin') {
+    toast('This account cannot purchase Premium.');
+    return;
+  }
 
-  launchConfetti();
-  toast('You are Premium now!');
-  goTo('home');
+  if (state.user.isPremium) {
+    toast('Your account is already Premium.');
+    return;
+  }
+
+  if (!PAYMENT_METHODS.includes(state.payMethod)) {
+    toast('Select a valid payment method.');
+    return;
+  }
+
+  const button = document.querySelector('.card.pr .cta');
+  if (button) {
+    button.disabled = true;
+    button.textContent = 'Processing...';
+  }
+
+  try {
+    const result = await apiRequest('/premium/purchase', 'POST', {
+      paymentMethod: state.payMethod
+    });
+
+    // Update the local account only after backend confirmation.
+    state.user.isPremium = true;
+
+    if (result.payment) {
+      payments.unshift(normalizePayment(result.payment));
+    }
+
+    await loadFinances();
+
+    closeModal();
+    render();
+    launchConfetti();
+
+    toast(result.message || 'Premium activated successfully.');
+  } catch (error) {
+    console.error('Premium purchase failed:', error);
+    toast(error.message || 'Unable to purchase Premium.');
+
+    if (button) {
+      button.disabled = false;
+      button.textContent = `Pay ₱${PREMIUM_PRICE} with ${state.payMethod}`;
+    }
+  }
 }
-
 
 // ============================================================
 // 8. ADMIN DASHBOARD
@@ -1437,7 +1565,19 @@ const ADMIN_TABLES = {
 
 // Value shown in a table cell (uses the column's format function if it has one)
 function cellValue(row, column) {
-  return column.format ? column.format(row) : row[column.key];
+  const value = column.format
+    ? column.format(row)
+    : row[column.key];
+
+  if (column.key === 'isPremium') {
+    return value ? 'Premium' : 'Basic';
+  }
+
+  if (typeof value === 'boolean') {
+    return value ? 'Yes' : 'No';
+  }
+
+  return value ?? '—';
 }
 
 function renderAdmin() {
@@ -1481,10 +1621,16 @@ function renderAdminTable(tabName) {
   // One dropdown per filterable column, built from the values that exist
   const filterDropdowns = table.filters.map((key) => {
     const column = columnFor(key);
-    const values = [...new Set(table.data.map((row) => cellValue(row, column)))];
-    const options = values
-      .map((v) => `<option ${activeFilters[key] === v ? 'selected' : ''}>${escapeHtml(v)}</option>`)
-      .join('');
+    const values = [...new Set(
+      table.data.map((row) => cellValue(row, column))
+    )].filter((value) => value !== '—');
+
+    const options = values.map((value) => `
+      <option value="${escapeHtml(value)}"
+        ${String(activeFilters[key]) === String(value) ? 'selected' : ''}>
+        ${escapeHtml(value)}
+      </option>
+    `).join('');
     return `
       <select onchange="setAdminFilter('${tabName}', '${key}', this.value)">
         <option value="">${column.label}: all</option>
@@ -1497,6 +1643,7 @@ function renderAdminTable(tabName) {
   const bodyRows = rows.map((row, index) => {
     const cells = table.columns.map((column) => {
       const value = cellValue(row, column);
+
       return column.badge
         ? `<td><span class="badge ${statusClass(value)}">${escapeHtml(value)}</span></td>`
         : `<td>${escapeHtml(value)}</td>`;
@@ -1530,30 +1677,62 @@ function setAdminFilter(tabName, key, value) {
 
 // View: show every field of one record
 function viewRecord(tabName, id) {
-  const record = ADMIN_TABLES[tabName].data.find((r) => r.id === id);
-  const lines = Object.keys(record)
-    .map((key) => `<b>${key}</b><span>${escapeHtml(record[key])}</span>`)
+  const table = ADMIN_TABLES[tabName];
+  const record = table?.data.find(
+    (r) => Number(r.id) === Number(id)
+  );
+
+  if (!record) {
+    toast('Record not found.');
+    return;
+  }
+
+  const lines = Object.entries(record)
+    .map(([key, value]) => `
+      <b>${escapeHtml(key)}</b>
+      <span>${escapeHtml(value ?? '—')}</span>
+    `)
     .join('');
 
   openModal(`
     <h3>Record #${id}</h3>
     <div class="kv">${lines}</div>
-    <div class="acts"><button class="ghost" onclick="closeModal()">Close</button></div>`);
+    <div class="acts">
+      <button class="ghost" onclick="closeModal()">Close</button>
+    </div>
+  `);
 }
 
 // Dropdown choices for a field in the Update form (null = plain text box)
 function editOptionsFor(tabName, key) {
   if (key === 'action') return null;
-  if (key === 'status' && tabName === 'finances') return ['Paid', 'Pending', 'Failed', 'Refunded'];
-  if (key === 'status' && tabName === 'tickets') return ['Open', 'Pending', 'Resolved'];
-  if (key === 'isPremium') return ['Premium', 'Basic'];
+
+  if (key === 'status' && tabName === 'finances') {
+    return ['Paid', 'Pending', 'Failed', 'Refunded'];
+  }
+
+  if (key === 'status' && tabName === 'tickets') {
+    return ['Open', 'Pending', 'Resolved'];
+  }
+
+  if (key === 'isPremium') {
+    return ['Premium', 'Basic'];
+  }
+
   return FIELD_OPTIONS[key] || null;
 }
 
 // Update: form built from the table's `editable` list
 function openEditModal(tabName, id) {
   const table = ADMIN_TABLES[tabName];
-  const record = table.data.find((r) => r.id === id);
+  const record = table.data.find(
+    (r) => Number(r.id) === Number(id)
+  );
+
+  if (!record) {
+    toast('Record not found.');
+    return;
+  }
 
   const fields = table.editable.map((key) => {
     const options = editOptionsFor(tabName, key);
@@ -1575,39 +1754,85 @@ function openEditModal(tabName, id) {
 
 async function saveEdit(tabName, id) {
   const table = ADMIN_TABLES[tabName];
-  const record = table.data.find((r) => r.id === id);
-  const previousStatus = record.status;
+  const record = table?.data.find(
+    (row) => Number(row.id) === Number(id)
+  );
 
-  await apiRequest(`/admin/tickets/${recordId}`, 'PUT', {
-    status: updatedRecord.status,
-    action: updatedRecord.action,
-    reason: updatedRecord.reason
-  });
+  if (!record) {
+    toast('Record not found.');
+    return;
+  }
 
-  await loadAdminData();
+  let data = {};
 
-  table.editable.forEach((key) => {
-    const value = valueOf(`edit_${key}`);
-    if (key === 'isPremium') record[key] = value === 'Premium';
-    else if (key === 'amount') record[key] = Number(value);
-    else record[key] = value;
-  });
+  if (tabName === 'profiles') {
+    const name = valueOf('edit_name').trim();
+
+    if (!name) {
+      toast('Display name cannot be empty.');
+      return;
+    }
+
+    data = {
+      name,
+      accountStatus: valueOf('edit_accountStatus'),
+      access: valueOf('edit_access'),
+      isPremium: valueOf('edit_isPremium') === 'Premium'
+    };
+  }
 
   if (tabName === 'interests') {
-    record.updatedDate = new Date().toISOString().slice(0, 10);
+    data = {
+      orientation: valueOf('edit_orientation'),
+      prefSchool: valueOf('edit_prefSchool'),
+      sport: valueOf('edit_sport'),
+      hobby: valueOf('edit_hobby'),
+      family: valueOf('edit_family'),
+      goal: valueOf('edit_goal')
+    };
+  }
+
+  if (tabName === 'finances') {
+    const amount = Number(valueOf('edit_amount'));
+
+    if (!Number.isFinite(amount) || amount < 0) {
+      toast('Enter a valid payment amount.');
+      return;
+    }
+
+    data = {
+      amount,
+      status: valueOf('edit_status'),
+      method: valueOf('edit_method')
+    };
   }
 
   if (tabName === 'tickets') {
-    if (record.status === 'Resolved' && previousStatus !== 'Resolved') {
-      record.resolvedDate = TODAY;
-    } else if (record.status !== 'Resolved') {
-      record.resolvedDate = null;
+    const reason = valueOf('edit_reason').trim();
+
+    if (!reason) {
+      toast('Ticket reason cannot be empty.');
+      return;
     }
+
+    data = {
+      status: valueOf('edit_status'),
+      action: valueOf('edit_action').trim(),
+      reason
+    };
   }
 
-  closeModal();
-  render();
-  toast('Saved');
+  try {
+    await apiRequest(`/admin/${tabName}/${id}`, 'PUT', data);
+
+    await loadAdminData();
+    closeModal();
+
+    toast(`${table.title.slice(0, -1)} updated successfully.`);
+  } catch (error) {
+    console.error(`Failed to update ${tabName}:`, error);
+    toast(error.message || `Unable to update ${tabName}.`);
+  }
 }
 
 // Delete: asks first, then removes the record from its array
@@ -1622,14 +1847,22 @@ function confirmDelete(tabName, id) {
 }
 
 async function deleteRecord(tabName, id) {
-  const data = ADMIN_TABLES[tabName].data;
-  data.splice(data.findIndex((r) => r.id === id), 1);
+  if (!ADMIN_TABLES[tabName]) {
+    toast('Invalid record type.');
+    return;
+  }
 
-  await apiRequest(`/admin/tickets/${recordId}`, 'DELETE');
-  await loadAdminData();
-  closeModal();
-  render();
-  toast('Deleted');
+  try {
+    await apiRequest(`/admin/${tabName}/${id}`, 'DELETE');
+
+    await loadAdminData();
+    closeModal();
+
+    toast('Record deleted successfully.');
+  } catch (error) {
+    console.error(`Failed to delete ${tabName}:`, error);
+    toast(error.message || 'Unable to delete record.');
+  }
 }
 
 // ============================================================
@@ -1703,7 +1936,7 @@ function generateReport() {
       </label>
 
       <div class="g2">
-        ${selectField('Year', 'selectedYear', ['All', 2025, 2026], state.incidentFilter.year || 'All')}
+        ${selectField('Year','selectedYear',['All',...new Set(tickets.map((t) => t.resolvedDate?.slice(0, 4)).filter(Boolean))],state.incidentFilter.year || 'All')}
         ${selectField('Month', 'selectedMonth', ['All', ...Array.from({length: 12}, (_, i) => i + 1)], state.incidentFilter.month || 'All')}
         ${selectField('Day', 'selectedDay', ['All', ...Array.from({length: 31}, (_, i) => i + 1)], state.incidentFilter.day || 'All')}
       </div>
@@ -1750,31 +1983,61 @@ function confirmGenerateReport() {
 
 // REPORT: paid premium subscriptions for a chosen month
 function renderMonthlyReport() {
-  const paid = payments.filter((p) => {
-    return p.purpose === 'Premium' && p.status === 'Paid' && p.date.startsWith(state.reportMonth);
-  });
-  const total = paid.reduce((sum, p) => sum + p.amount, 0);
+  const paid = payments.filter((payment) => {
+    const date = String(payment.date || '').slice(0, 10);
 
-  const rows = paid.map((p, index) => `
+    return (
+      payment.purpose === 'Premium' &&
+      payment.status === 'Paid' &&
+      date.startsWith(state.reportMonth)
+    );
+  });
+
+  const total = paid.reduce(
+    (sum, payment) => sum + Number(payment.amount || 0),
+    0
+  );
+
+  const rows = paid.map((payment, index) => `
     <tr style="--i:${index}">
-      <td>${p.userId}</td>
-      <td>${p.id}</td>
-      <td>₱${p.amount}</td>
-      <td>${p.method}</td>
-    </tr>`).join('');
+      <td>${escapeHtml(payment.userId)}</td>
+      <td>${escapeHtml(payment.id)}</td>
+      <td>₱${Number(payment.amount).toFixed(2)}</td>
+      <td>${escapeHtml(payment.method)}</td>
+    </tr>
+  `).join('');
 
   return `
     <div class="fil">
-      <input type="month" value="${state.reportMonth}" onchange="state.reportMonth = this.value; render()">
-      <span class="mut" style="align-self:center">Paid premium subscriptions</span>
+      <input type="month"
+        value="${escapeHtml(state.reportMonth)}"
+        onchange="state.reportMonth = this.value; render()">
+      <span class="mut" style="align-self:center">
+        Paid premium subscriptions
+      </span>
     </div>
+
     <div class="tw">
       <table>
-        <thead><tr><th>User ID</th><th>Payment ID</th><th>Amount</th><th>Method</th></tr></thead>
-        <tbody>${rows || '<tr><td colspan="4" class="mut">No subscriptions this month.</td></tr>'}</tbody>
+        <thead>
+          <tr>
+            <th>User ID</th>
+            <th>Payment ID</th>
+            <th>Amount</th>
+            <th>Method</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${rows || '<tr><td colspan="4" class="mut">No subscriptions this month.</td></tr>'}
+        </tbody>
       </table>
     </div>
-    <div class="card"><b>Total: ₱${total}</b></div>`;
+
+    <div class="card">
+      <b>Total: ₱${total.toFixed(2)}</b>
+      <div class="mut">${paid.length} premium subscription(s)</div>
+    </div>
+  `;
 }
 
 // REPORT: ticket incidents, ordered by category, filtered by day/month/year
@@ -1834,8 +2097,12 @@ async function checkSession() {
 
       if (state.user.access !== 'Admin') {
         await loadInterests();
-        await loadMatches();
-        await loadTickets();
+        await Promise.all([
+          loadInterests(),
+          loadMatches(),
+          loadTickets(),
+          loadFinances()
+        ]);
       }
     }
   } catch (error) {

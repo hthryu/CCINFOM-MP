@@ -21,21 +21,21 @@ USE Manila_College_Dating_MS;
 );
 
 INSERT INTO profiles(user_id, display_name, email, password_hash, birthyear, gender, school, account_status, premium_status, access) VALUES
-(10000001, 'erik', 'erik@gmail.com', '5d41402abc4b2a76b9719d911017c592', 2000, 'Male', 'ADMU', 'Active', FALSE, FALSE),
-(10000002, 'ashlyn', 'ashlyn@gmail.com', 'e10adc3949ba59abbe56e057f20f883e', 2001, 'Female', 'DLSU', 'Active', TRUE, FALSE),
-(10000003, 'erika', 'eri@gmail.com', '6ffc30aa5548fc4c7edf6b5fe615e7dd', 1999, 'Female', 'UST', 'Inactive', FALSE, FALSE),
-(10000004, 'sam', 'sammy@gmail.com', '5bc850c720c7fec8fa4a14e859b4d206', 2002, 'Male', 'UPD', 'Active', FALSE, FALSE),
-(10000005, 'osman', 'osman@gmail.com', 'b8d794c48196d514010ce2c2269b4102', 2003, 'Non-binary', 'FEU', 'Active', TRUE, FALSE),
-(10000006, 'sophia', 'sophia@gmail.com', '98a1530e387dcfc176d05c69ec8b5423', 2000, 'Female', 'CSB', 'On-hold', FALSE, FALSE),
-(10000007, 'enzo', 'enzo@gmail.com', '48a7bef2d04953b6fb6e798fed6188bb', 1998, 'Male', 'MAPUA', 'Active', TRUE, FALSE),
-(10000008, 'kai', 'kai@gmail.com', '5e340138c6b363d8368c30b169fcab36', 2001, 'Non-binary', 'NU', 'Banned', FALSE, FALSE),
-(10000009, 'gab', 'gab@gmail.com', '030f54291aabd4b06dd68c5599aac0f8', 1997, 'Male', 'PLM', 'Inactive', FALSE, FALSE),
-(10000010, 'julia', 'lia@gmail.com', '9f404b72313e73fb951b9f58e78e1935', 2004, 'Female', 'UE', 'Active', TRUE, FALSE),
-(10000011, 'admin', 'admin@gmail.com', 'admin123', 2000, 'Non-binary', 'OTHERS', 'Active', NULL, TRUE);
+(10000001, 'erik', 'erik@gmail.com', '', 2000, 'Male', 'ADMU', 'Active', FALSE, FALSE),
+(10000002, 'ashlyn', 'ashlyn@gmail.com', '', 2001, 'Female', 'DLSU', 'Active', TRUE, FALSE),
+(10000003, 'erika', 'eri@gmail.com', '', 1999, 'Female', 'UST', 'Inactive', FALSE, FALSE),
+(10000004, 'sam', 'sammy@gmail.com', '', 2002, 'Male', 'UPD', 'Active', FALSE, FALSE),
+(10000005, 'osman', 'osman@gmail.com', '', 2003, 'Non-binary', 'FEU', 'Active', TRUE, FALSE),
+(10000006, 'sophia', 'sophia@gmail.com', '', 2000, 'Female', 'CSB', 'On-hold', FALSE, FALSE),
+(10000007, 'enzo', 'enzo@gmail.com', '', 1998, 'Male', 'MAPUA', 'Active', TRUE, FALSE),
+(10000008, 'kai', 'kai@gmail.com', '', 2001, 'Non-binary', 'NU', 'Banned', FALSE, FALSE),
+(10000009, 'gab', 'gab@gmail.com', '', 1997, 'Male', 'PLM', 'Inactive', FALSE, FALSE),
+(10000010, 'julia', 'lia@gmail.com', '', 2004, 'Female', 'UE', 'Active', TRUE, FALSE),
+(10000011, 'admin', 'admin@gmail.com', '', 2000, 'Non-binary', 'OTHERS', 'Active', NULL, TRUE);
 
 -- Table 2: interests
 CREATE TABLE interests(
-    user_id INT(8),
+    user_id INT(8) PRIMARY KEY,
     sexual_orientation ENUM ('Straight', 'Homosexual', 'Bisexual', 'Pansexual', 'Queer', 'Asexual') DEFAULT 'Straight',
     preferred_school ENUM ('DLSU', 'ADMU', 'UPD', 'UST', 'FEU', 'UPM', 'PLM', 'NU', 'ADU', 'MAPUA', 'CSB', 'UE', 'CEU', 'LPU', 'JRU', 'SBU', 'AU', 'LETRAN', 'EAC', 'OTHERS') DEFAULT 'OTHERS',
     sport ENUM ('Pickleball', 'Basketball', 'Volleyball', 'Badminton', 'Table Tennis' ,'Swimming', 'Tennis', 'Golf', 'Martial Arts', 'Dance', 'Others') DEFAULT 'Others',
