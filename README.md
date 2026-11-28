@@ -140,4 +140,21 @@ You do not need to run `npm run seed:admin` every time. Only run it when setting
 
 | Problem | Possible Solution |
 |---|---|
-| `npm install
+| `npm install` fails | Check your Node.js and npm installation. |
+| Database connection error | Check MySQL and your `.env` configuration. |
+| Unknown database error | Make sure you executed the SQL setup script and used the correct database name. |
+| Unknown column error during admin initialization | Make sure your database tables match the SQL script expected by the project. |
+| Admin initialization fails | Check your database connection and verify that the `profiles` table has the required columns. |
+| Admin login fails | Run `npm run seed:admin` and verify that the administrator account exists in the database. |
+| Website cannot be reached | Make sure `npm run dev` is running successfully. |
+| Port already in use | Check whether another application is using port `6767`. |
+
+## Project Information
+
+**Project Name:** Sulyap  
+**Database:** Manila_College_Dating_MS  
+**Backend:** Node.js and Fastify  
+**Database Management System:** MySQL  
+**Administrator Initialization:** `npm run seed:admin`  
+**Development Command:** `npm run dev`  
+**Local Website:** http://localhost:6767
