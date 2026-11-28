@@ -430,7 +430,9 @@ function openAccountMenu() {
     <h3>${escapeHtml(state.user.name)}</h3>
     <div class="acts" style="justify-content:stretch;flex-direction:column">
       <button class="ghost" onclick="openPasswordModal()">Change password</button>
-      <button class="ghost" onclick="openInterestsModal()">Update interests</button>
+      ${state.user.access !== 'Admin' ? `
+        <button class="ghost" onclick="openInterestsModal()">Update interests</button>
+      ` : ''}
       <button class="ghost bad" onclick="logOut()">Log out</button>
     </div>`);
 }
@@ -468,7 +470,7 @@ function renderAuth() {
         ${hearts}
         ${LOGO_HTML}
         <h1>meet your<br>no. 1</h1>
-        <p>A campus-first dating app for DLSU, ADMU and beyond.
+        <p>A campus-first compatibility dating app for Manila college students.
            Share your interests and find people who actually get you.</p>
       </div>
       <div class="panel">
@@ -502,7 +504,7 @@ function renderAuthForm() {
   if (state.authMode === 'signup1') {
     return `
       <h2>Join Sulyap</h2>
-      <p class="mut">Step 1 of 2: your account</p>
+      <p class="mut">Input your account details.</p>
       ${textField('Email', 'email', 'email', draft.email || '')}
       ${textField('Password', 'password', 'password')}
       ${textField('Display name', 'displayName', 'text', draft.name || '')}
@@ -521,7 +523,7 @@ function renderAuthForm() {
   // signup2
   return `
     <h2>Select your interests</h2>
-    <p class="mut">Step 2 of 2: this powers your matches.</p>
+    <p class="mut">Note: These will be used to generate matches.</p>
     <div class="g2">
       ${selectField('Sexual orientation', 'orientation', ORIENTATIONS)}
       ${selectField('Preferred school', 'prefSchool', SCHOOLS)}
@@ -574,16 +576,33 @@ function handleSignupStep1() {
     school: valueOf('school'),
     asAdmin: $('#asAdmin').checked,
   };
+
+  if (state.signupDraft.asAdmin) {
+    handleSignupDone();
+    return;
+  }
+
   setAuthMode('signup2');
 }
 
 function handleSignupDone() {
   const d = state.signupDraft;
+
   const newUser = makeUser(
-    Date.now() % 100000 + 2000, d.name, d.birthYear, d.gender, d.school, d.email,
-    valueOf('orientation'), valueOf('prefSchool'), valueOf('sport'),
-    valueOf('hobby'), valueOf('family'), valueOf('goal'),
-    false, d.asAdmin ? 'Admin' : 'User'
+    Date.now() % 100000 + 2000,
+    d.name,
+    d.birthYear,
+    d.gender,
+    d.school,
+    d.email,
+    d.asAdmin ? null : valueOf('orientation'),
+    d.asAdmin ? null : valueOf('prefSchool'),
+    d.asAdmin ? null : valueOf('sport'),
+    d.asAdmin ? null : valueOf('hobby'),
+    d.asAdmin ? null : valueOf('family'),
+    d.asAdmin ? null : valueOf('goal'),
+    false,
+    d.asAdmin ? 'Admin' : 'User'
   );
 
   users.push(newUser);
@@ -593,7 +612,6 @@ function handleSignupDone() {
   render();
   toast('Welcome to Sulyap');
 }
-
 
 // ============================================================
 // 6. PROFILE AND MATCHES
@@ -612,9 +630,9 @@ function renderProfileCard(user, isOwn) {
 
   const badgeText = user.access === 'Admin' ? 'Admin' : (user.isPremium ? 'Premium' : 'Basic');
 
-  const buttons = isOwn
-    ? `<button class="ghost" onclick="openInterestsModal()">Update interests</button>
-       <button class="ghost" onclick="openPasswordModal()">Change password</button>`
+const buttons = isOwn
+    ? `${state.user.access !== 'Admin' ? `<button class="ghost" onclick="openInterestsModal()">Update interests</button>` : ''}
+      <button class="ghost" onclick="openPasswordModal()">Change password</button>`
     : `<button class="ghost bad" onclick="openReportModal(${user.id})">Report</button>`;
 
   return `
@@ -865,6 +883,7 @@ function savePassword() {
 
 function openInterestsModal() {
   const me = state.user;
+  if (state.user.access === 'Admin') return;
   openModal(`
     <h3>Update interests</h3>
     <div class="g2">
@@ -891,6 +910,7 @@ function saveInterests() {
     goal: valueOf('goal'),
     updatedDate: new Date().toISOString().slice(0, 10),
   });
+  if (state.user.access === 'Admin') return;
 
   state.matches = null; // old scores no longer apply
   closeModal();
