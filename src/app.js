@@ -259,7 +259,7 @@ fastify.post('/api/signup', async (request, reply) => {
     await db.execute(`
       INSERT INTO interests
         (user_id, sexual_orientation, preferred_school, sport, hobby, family_preferences, relationship_goals, date_updated)
-      VALUES (?, ?, ?, ?, ?, ?, ?, CURDATE())
+      VALUES (?, ?, ?, ?, ?, ?, ?, NOW())
     `, [
       userId,
       interests.orientation,

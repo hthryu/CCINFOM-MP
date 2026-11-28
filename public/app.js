@@ -1672,11 +1672,30 @@ const ADMIN_TABLES = {
   },
 };
 
+function formatDateTime(value) {
+  if (!value) return '—';
+
+  const date = new Date(value);
+
+  if (Number.isNaN(date.getTime())) return value;
+
+  return date.toLocaleDateString('en-PH', {
+    timeZone: 'Asia/Manila',
+    year: 'numeric',
+    month: 'long',
+    day: 'numeric'
+  });
+}
+
 // Value shown in a table cell (uses the column's format function if it has one)
 function cellValue(row, column) {
   const value = column.format
     ? column.format(row)
     : row[column.key];
+
+  if (column.key === 'access') {
+    return Number(value) === 1 ? 'Admin' : 'User';
+  }
 
   if (column.key === 'isPremium') {
     return value ? 'Premium' : 'Basic';
@@ -1684,6 +1703,15 @@ function cellValue(row, column) {
 
   if (typeof value === 'boolean') {
     return value ? 'Yes' : 'No';
+  }
+
+  // Format date and time fields
+  if (
+    value &&
+    typeof value === 'string' &&
+    /^\d{4}-\d{2}-\d{2}T/.test(value)
+  ) {
+    return formatDateTime(value);
   }
 
   return value ?? '—';
@@ -2121,9 +2149,6 @@ function renderMonthlyReport() {
       <input type="month"
         value="${escapeHtml(state.reportMonth)}"
         onchange="state.reportMonth = this.value; render()">
-      <span class="mut" style="align-self:center">
-        Paid premium subscriptions
-      </span>
     </div>
 
     <div class="tw">

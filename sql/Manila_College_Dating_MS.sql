@@ -63,7 +63,7 @@ CREATE TABLE interests(
     hobby ENUM ('Gaming', 'Cooking', 'Reading', 'Drawing', 'Watching', 'Music', 'Partying', 'Photography', 'Eating', 'Travelling', 'Shopping', 'Others') DEFAULT 'Others',
     family_preferences ENUM ('No Children', 'Want Children', 'Undecided', 'Fur Parent') DEFAULT 'No Children',
     relationship_goals ENUM ('Long-term', 'Casual', 'Any') DEFAULT 'Any',
-    date_updated DATE,
+    date_updated DATETIME DEFAULT CURRENT_TIMESTAMP,
     
     FOREIGN KEY (user_id) REFERENCES profiles(user_id)
         ON UPDATE CASCADE
