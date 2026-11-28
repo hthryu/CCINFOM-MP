@@ -1,5 +1,5 @@
 // ============================================================
-// Sulyap front end (mock data only, no backend yet)
+// Sulyap front end
 //
 // Sections:
 //   1. Constants and mock data   (users, payments, tickets)
@@ -10,13 +10,9 @@
 //   6. Profile and matches
 //   7. Tickets, finances, premium
 //   8. Admin dashboard
-//
-// When you add a real backend, replace the `users`, `payments`
-// and `tickets` arrays with API calls.
 // ============================================================
 
 "use strict";
-
 
 // ============================================================
 // 1. CONSTANTS AND MOCK RECORDS
@@ -48,55 +44,39 @@ const FIELD_OPTIONS = {
   category: REPORT_CATEGORIES,
   accountStatus: ['Active', 'Inactive', 'On-hold', 'Banned'],
   access: ['User', 'Admin'],
-  action: ['Pending', 'Warning', 'Suspended', 'Dismissed', 'Banned'],
 };
 
-// Builds one user object. Argument order matches the seed rows below.
-function makeUser(id, name, birthYear, gender, school, email,
-                  orientation, prefSchool, sport, hobby, family, goal,
-                  isPremium = false, access = 'User') {
-  return {
-    id, name, birthYear, gender, school, email,
-    orientation, prefSchool, sport, hobby, family, goal,
-    isPremium, access,
-    accountStatus: 'Active',
-    updatedDate: new Date().toISOString().slice(0, 10),
+// will hold records from backend
+let users = [];
+let payments = [];
+let tickets = [];
+let interests = [];
+
+const API_URL = 'http://localhost:6767/api';
+
+async function apiRequest(endpoint, method = 'GET', data = null) {
+  const options = {
+    method,
+    credentials: 'include',
+    headers: {
+      'Content-Type': 'application/json'
+    }
   };
+
+  if (data !== null) {
+    options.body = JSON.stringify(data);
+  }
+
+  const response = await fetch(`${API_URL}${endpoint}`, options);
+
+  const result = await response.json().catch(() => ({}));
+
+  if (!response.ok) {
+    throw new Error(result.message || `Request failed: ${response.status}`);
+  }
+
+  return result;
 }
-
-let lastId = 1234560;
-function nextId() {
-  lastId += 1;
-  return lastId;
-}
-
-// id, name, year, gender, school, email, orientation, prefSchool, sport, hobby, family, goal, premium?, access?
-const users = [
-  makeUser(10000001, 'DLSUbae', 2007, 'F', 'DLSU', 'you@dlsu.edu.ph', 'Straight', 'DLSU', 'Pickleball', 'Shopping', 'Fur Parent', 'Long-term'),
-  makeUser(10000002, 'rizzzal', 2007, 'M', 'DLSU', 'rizzal@dlsu.edu.ph', 'Straight', 'DLSU', 'Pickleball', 'Shopping', 'Fur Parent', 'Long-term', true),
-  makeUser(10000003, 'typeKita', 2006, 'M', 'ADMU', 'tk@ateneo.edu', 'Straight', 'DLSU', 'Basketball', 'Shopping', 'Open', 'Long-term'),
-  makeUser(10000004, 'unilove', 2007, 'M', 'DLSU', 'uni@dlsu.edu.ph', 'Straight', 'ADMU', 'Pickleball', 'Gaming', 'Fur Parent', 'Short-term', true),
-  makeUser(1005, 'sulyAPP', 2005, 'M', 'UP', 'suly@up.edu.ph', 'Bisexual', 'DLSU', 'Volleyball', 'Reading', 'No Kids', 'Friendship'),
-  makeUser(1006, 'sir OLI <3333', 2006, 'M', 'ADMU', 'oli@ateneo.edu', 'Straight', 'DLSU', 'Swimming', 'Travel', 'Wants Kids', 'Unsure'),
-  makeUser(1007, 'big4onle', 2005, 'M', 'UST', 'big4@ust.edu.ph', 'Straight', 'UP', 'Badminton', 'Cooking', 'Open', 'Short-term'),
-  makeUser(1008, 'rizzearch', 2006, 'M', 'DLSU', 'rz@dlsu.edu.ph', 'Straight', 'DLSU', 'Pickleball', 'Gaming', 'Fur Parent', 'Long-term'),
-  makeUser(1, 'Admin Bea', 2000, 'F', 'DLSU', 'admin@sulyap.ph', 'Straight', 'DLSU', 'Swimming', 'Reading', 'Open', 'Unsure', true, 'Admin'),
-];
-
-const payments = [
-  { id: nextId(), userId: 1002, amount: 759, method: 'Gcash', status: 'Paid', purpose: 'Premium', date: '2026-11-03' },
-  { id: nextId(), userId: 1004, amount: 759, method: 'Visa', status: 'Paid', purpose: 'Premium', date: '2026-11-12' },
-  { id: nextId(), userId: 1005, amount: 759, method: 'Maya', status: 'Pending', purpose: 'Premium', date: '2026-11-18' },
-  { id: nextId(), userId: 1007, amount: 759, method: 'Bank Transfer', status: 'Failed', purpose: 'Premium', date: '2026-10-27' },
-  { id: nextId(), userId: 1001, amount: 759, method: 'Mastercard', status: 'Refunded', purpose: 'Premium', date: '2026-10-05' },
-];
-
-const tickets = [
-  { id: nextId(), reporterId: 1001, reportedId: 1006, category: 'Abuse/Harrasment', reason: 'Sent unwanted messages after I unmatched.', status: 'Open', date: '2026-11-20 14:30:00', resolvedDate: null, action: null },
-  { id: nextId(), reporterId: 1004, reportedId: 1007, category: 'Inappropriate Name', reason: 'Photos look stolen from another account.', status: 'Resolved', date: '2026-11-09 10:15:00', resolvedDate: '2026-11-09 11:30:00', action: 'Account suspended due to a fake profile.' },
-  { id: nextId(), reporterId: 1003, reportedId: 1005, category: 'Other', reason: 'Keeps promoting an external page.', status: 'Resolved', date: '2026-10-30 09:00:00', resolvedDate: '2026-10-30 09:45:00', action: 'A warning was issued to the reported user.' }
-];
-
 
 // ============================================================
 // 2. APP STATE
@@ -119,6 +99,35 @@ const state = {
   incidentFilter: { userId: '', year: '', month: '', day: '' },
 };
 
+function replaceArray(target, records) {
+  target.splice(0, target.length, ...records);
+}
+
+async function loadAdminData() {
+  try {
+    if (state.user?.access !== 'Admin') {
+      throw new Error('Unauthorized access');
+    }
+
+    const [profileData, interestData, paymentData, ticketData] =
+      await Promise.all([
+        apiRequest('/admin/profiles'),
+        apiRequest('/admin/interests'),
+        apiRequest('/admin/finances'),
+        apiRequest('/admin/tickets')
+      ]);
+
+    replaceArray(users, profileData);
+    replaceArray(interests, interestData);
+    replaceArray(payments, paymentData);
+    replaceArray(tickets, ticketData);
+
+    render();
+  } catch (error) {
+    console.error('Admin data loading failed:', error);
+    toast(error.message || 'Unable to load admin records.');
+  }
+}
 
 // ============================================================
 // 3. SMALL HELPERS
@@ -437,10 +446,26 @@ function openAccountMenu() {
     </div>`);
 }
 
-function logOut() {
+async function logOut() {
+  try {
+    await apiRequest('/logout', 'POST');
+  } catch (error) {
+    console.error('Logout failed:', error);
+  }
+
   closeModal();
+
   state.user = null;
+  state.matches = null;
+  state.signupDraft = {};
   state.authMode = 'login';
+  state.page = 'home';
+
+  replaceArray(users, []);
+  replaceArray(interests, []);
+  replaceArray(payments, []);
+  replaceArray(tickets, []);
+
   render();
 }
 
@@ -495,10 +520,7 @@ function renderAuthForm() {
       ${textField('Email', 'email', 'email')}
       ${textField('Password', 'password', 'password')}
       <button class="cta" onclick="handleLogin()">Log in</button>
-      <p class="mut">No account? <button class="lnk" onclick="setAuthMode('signup1')">Create a new account</button></p>
-      <p class="mut" style="font-size:13px">
-        Demo: you@dlsu.edu.ph (user) or admin@sulyap.ph (admin), any password.
-      </p>`;
+      <p class="mut">No account? <button class="lnk" onclick="setAuthMode('signup1')">Create a new account</button></p>`;
   }
 
   if (state.authMode === 'signup1') {
@@ -513,9 +535,6 @@ function renderAuthForm() {
         ${selectField('Gender', 'gender', ['Male', 'Female', 'Non-binary'], draft.gender)}
       </div>
       ${selectField('School', 'school', SCHOOLS, draft.school)}
-      <label style="display:flex;gap:8px;margin-bottom:12px">
-        <input type="checkbox" id="asAdmin" ${draft.asAdmin ? 'checked' : ''}> Sign up as admin
-      </label>
       <button class="cta" onclick="handleSignupStep1()">Continue</button>
       <p class="mut">Have an account? <button class="lnk" onclick="setAuthMode('login')">Log in</button></p>`;
   }
@@ -536,81 +555,94 @@ function renderAuthForm() {
     <p><button class="lnk" onclick="setAuthMode('signup1')">Back</button></p>`;
 }
 
-function handleLogin() {
+async function handleLogin() {
   const email = valueOf('email').trim().toLowerCase();
-  const found = users.find((u) => u.email === email);
+  const password = valueOf('password');
 
-  // Mock login: any non-empty password works
-  if (!found || !valueOf('password')) {
-    toast('Check your email and password');
-    return;
-  }
-  if (found.accountStatus !== 'Active') {
-    toast(`This account is ${found.accountStatus.toLowerCase()}`);
+  if (!email || !password) {
+    toast('Enter your email and password');
     return;
   }
 
-  state.user = found;
-  state.page = found.access === 'Admin' ? 'admin' : 'home';
-  render();
+  try {
+    const result = await apiRequest('/login', 'POST', {
+      email,
+      password
+    });
+
+    state.user = result.user;
+    state.matches = null;
+
+    if (state.user.access === 'Admin') {
+      state.page = 'admin';
+      await loadAdminData();
+    } else {
+      state.page = 'home';
+      render();
+    }
+
+  } catch (error) {
+    toast(error.message || 'Invalid email or password');
+  }
 }
 
 function handleSignupStep1() {
   const email = valueOf('email').trim().toLowerCase();
   const name = valueOf('displayName').trim();
+  const password = valueOf('password');
+  const birthYear = Number(valueOf('birthYear'));
 
-  if (!email.includes('@') || valueOf('password').length < 6 || !name) {
+  if (!email.includes('@') || password.length < 6 || !name) {
     toast('Add a valid email, a 6+ character password and a name');
     return;
   }
-  if (users.some((u) => u.email === email)) {
-    toast('That email is already registered');
+
+  if (!birthYear || birthYear < 1900 || birthYear > new Date().getFullYear()) {
+    toast('Enter a valid birth year');
     return;
   }
 
   state.signupDraft = {
     email,
+    password,
     name,
-    birthYear: Number(valueOf('birthYear')),
+    birthYear,
     gender: valueOf('gender'),
-    school: valueOf('school'),
-    asAdmin: $('#asAdmin').checked,
+    school: valueOf('school')
   };
-
-  if (state.signupDraft.asAdmin) {
-    handleSignupDone();
-    return;
-  }
 
   setAuthMode('signup2');
 }
 
-function handleSignupDone() {
+async function handleSignupDone() {
   const d = state.signupDraft;
 
-  const newUser = makeUser(
-    Date.now() % 100000 + 2000,
-    d.name,
-    d.birthYear,
-    d.gender,
-    d.school,
-    d.email,
-    d.asAdmin ? null : valueOf('orientation'),
-    d.asAdmin ? null : valueOf('prefSchool'),
-    d.asAdmin ? null : valueOf('sport'),
-    d.asAdmin ? null : valueOf('hobby'),
-    d.asAdmin ? null : valueOf('family'),
-    d.asAdmin ? null : valueOf('goal'),
-    false,
-    d.asAdmin ? 'Admin' : 'User'
-  );
+  const interestsData = {
+    orientation: valueOf('orientation'),
+    prefSchool: valueOf('prefSchool'),
+    sport: valueOf('sport'),
+    hobby: valueOf('hobby'),
+    family: valueOf('family'),
+    goal: valueOf('goal')
+  };
 
-  users.push(newUser);
-  state.user = newUser;
-  state.matches = null;
-  state.page = d.asAdmin ? 'admin' : 'home';
-  render();
-  toast('Welcome to Sulyap');
+  try {
+    const result = await apiRequest('/signup', 'POST', {
+      ...d,
+      interests: interestsData
+    });
+
+    state.user = result.user;
+    state.matches = null;
+    state.page = 'home';
+    state.signupDraft = {};
+
+    render();
+    toast('Welcome to Sulyap');
+
+  } catch (error) {
+    toast(error.message || 'Unable to create account');
+  }
 }
 
 // ============================================================
