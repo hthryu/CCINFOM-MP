@@ -1,6 +1,10 @@
 {
   "dependencies": {
+    "@fastify/cookie": "^11.1.5",
+    "@fastify/cors": "^11.4.3",
     "@fastify/mysql": "^5.0.5",
+    "@fastify/session": "^11.2.1",
+    "bcrypt": "^6.0.0",
     "dotenv": "^18.0.10",
     "fastify": "^5.12.8",
     "mysql2": "^3.24.6"

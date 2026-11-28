@@ -52,7 +52,7 @@ let payments = [];
 let tickets = [];
 let interests = [];
 
-const API_URL = 'http://localhost:6767/api';
+const API_URL = 'http://127.0.0.1:6767/api';
 
 async function apiRequest(endpoint, method = 'GET', data = null) {
   const options = {
@@ -109,20 +109,25 @@ async function loadAdminData() {
       throw new Error('Unauthorized access');
     }
 
-    const [profileData, interestData, paymentData, ticketData] =
-      await Promise.all([
-        apiRequest('/admin/profiles'),
-        apiRequest('/admin/interests'),
-        apiRequest('/admin/finances'),
-        apiRequest('/admin/tickets')
-      ]);
+    const [
+      profileResult,
+      interestResult,
+      paymentResult,
+      ticketResult
+    ] = await Promise.all([
+      apiRequest('/admin/profiles'),
+      apiRequest('/admin/interests'),
+      apiRequest('/admin/finances'),
+      apiRequest('/admin/tickets')
+    ]);
 
-    replaceArray(users, profileData);
-    replaceArray(interests, interestData);
-    replaceArray(payments, paymentData);
-    replaceArray(tickets, ticketData);
+    replaceArray(users, profileResult.profiles || []);
+    replaceArray(interests, interestResult.interests || []);
+    replaceArray(payments, paymentResult.finances || []);
+    replaceArray(tickets, ticketResult.tickets || []);
 
     render();
+
   } catch (error) {
     console.error('Admin data loading failed:', error);
     toast(error.message || 'Unable to load admin records.');
@@ -571,6 +576,8 @@ async function handleLogin() {
     });
 
     state.user = result.user;
+    await loadInterests();
+
     state.matches = null;
 
     if (state.user.access === 'Admin') {
@@ -592,8 +599,8 @@ function handleSignupStep1() {
   const password = valueOf('password');
   const birthYear = Number(valueOf('birthYear'));
 
-  if (!email.includes('@') || password.length < 6 || !name) {
-    toast('Add a valid email, a 6+ character password and a name');
+  if (!email.includes('@') || password.length < 8 || !name) {
+    toast('Add a valid email, an 8+ character password and a name');
     return;
   }
 
@@ -632,7 +639,13 @@ async function handleSignupDone() {
       interests: interestsData
     });
 
-    state.user = result.user;
+    const loginResult = await apiRequest('/login', 'POST', {
+      email: d.email,
+      password: d.password
+    });
+
+    state.user = loginResult.user;
+    await loadInterests();
     state.matches = null;
     state.page = 'home';
     state.signupDraft = {};
@@ -653,18 +666,28 @@ async function handleSignupDone() {
 function renderProfileCard(user, isOwn) {
   const tags = [
     user.orientation,
-    `${user.prefSchool} preferred`,
+    user.prefSchool ? `${user.prefSchool} preferred` : null,
     user.sport,
     user.hobby,
     user.family,
     user.goal,
-  ].map((tag) => `<span class="tag">${escapeHtml(tag)}</span>`).join('');
+  ]
+    .filter(Boolean)
+    .map((tag) => `<span class="tag">${escapeHtml(tag)}</span>`)
+    .join('');
 
-  const badgeText = user.access === 'Admin' ? 'Admin' : (user.isPremium ? 'Premium' : 'Basic');
+  const badgeText = user.access === 'Admin'
+    ? 'Admin'
+    : (user.isPremium ? 'Premium' : 'Basic');
 
-const buttons = isOwn
-    ? `${state.user.access !== 'Admin' ? `<button class="ghost" onclick="openInterestsModal()">Update interests</button>` : ''}
-      <button class="ghost" onclick="openPasswordModal()">Change password</button>`
+  const buttons = isOwn
+    ? `
+      <button class="ghost" onclick="openEditProfileModal()">Edit profile</button>
+      ${state.user.access !== 'Admin'
+        ? `<button class="ghost" onclick="openInterestsModal()">Update interests</button>`
+        : ''}
+      <button class="ghost" onclick="openPasswordModal()">Change password</button>
+    `
     : `<button class="ghost bad" onclick="openReportModal(${user.id})">Report</button>`;
 
   return `
@@ -681,6 +704,85 @@ const buttons = isOwn
       <div class="mut">${metaLine(user)}</div>
       <div class="tags">${tags}</div>
     </div>`;
+}
+
+function openEditProfileModal() {
+  const me = state.user;
+
+  openModal(`
+    <h3>Edit profile</h3>
+
+    ${textField('Display name', 'editName', 'text', me.name)}
+    ${selectField('Gender', 'editGender',
+      ['Male', 'Female', 'Non-binary'], me.gender)}
+    ${selectField('School', 'editSchool', SCHOOLS, me.school)}
+
+    <div class="acts">
+      <button class="ghost" onclick="closeModal()">Cancel</button>
+      <button class="cta" onclick="saveProfileChanges()">Save changes</button>
+    </div>
+  `);
+}
+
+async function loadProfile() {
+  try {
+    const result = await apiRequest('/profile');
+
+    state.user = {
+      ...state.user,
+      ...result.profile
+    };
+
+    render();
+
+  } catch (error) {
+    toast(error.message || 'Unable to load profile.');
+  }
+}
+
+async function saveProfileChanges() {
+  const name = valueOf('editName').trim();
+  const gender = valueOf('editGender');
+  const school = valueOf('editSchool');
+
+  if (!name) {
+    toast('Display name cannot be empty.');
+    return;
+  }
+
+  try {
+    const result = await apiRequest('/profile', 'PUT', {
+      name,
+      gender,
+      school
+    });
+
+    state.user.name = name;
+    state.user.gender = gender;
+    state.user.school = school;
+
+    closeModal();
+    render();
+
+    toast(result.message || 'Profile updated successfully.');
+
+  } catch (error) {
+    toast(error.message || 'Unable to update profile.');
+  }
+}
+
+async function loadInterests() {
+  if (!state.user || state.user.access === 'Admin') return;
+
+  try {
+    const result = await apiRequest('/interests');
+
+    if (result.interests) {
+      Object.assign(state.user, result.interests);
+    }
+  } catch (error) {
+    console.error('Failed to load interests:', error);
+  }
 }
 
 function renderHome() {
@@ -904,13 +1006,40 @@ function openPasswordModal() {
     </div>`);
 }
 
-function savePassword() {
-  if (!valueOf('oldPassword')) return toast('Enter your current password');
-  if (valueOf('newPassword').length < 6) return toast('New password needs 6+ characters');
-  if (valueOf('newPassword') !== valueOf('confirmPassword')) return toast('Passwords do not match');
+async function savePassword() {
+  const currentPassword = valueOf('oldPassword');
+  const newPassword = valueOf('newPassword');
+  const confirmPassword = valueOf('confirmPassword');
 
-  closeModal();
-  toast('Password changed');
+  if (!currentPassword) {
+    return toast('Enter your current password');
+  }
+
+  if (newPassword.length < 8) {
+    return toast('New password needs 8+ characters');
+  }
+
+  if (newPassword !== confirmPassword) {
+    return toast('Passwords do not match');
+  }
+
+  try {
+    const result = await apiRequest(
+      '/password',
+      'PUT',
+      {
+        currentPassword,
+        newPassword
+      }
+    );
+
+    closeModal();
+    toast(result.message || 'Password changed successfully.');
+
+  } catch (error) {
+    console.error('Failed to change password:', error);
+    toast(error.message || 'Unable to change password.');
+  }
 }
 
 function openInterestsModal() {
@@ -932,22 +1061,40 @@ function openInterestsModal() {
     </div>`);
 }
 
-function saveInterests() {
-  Object.assign(state.user, {
+async function saveInterests() {
+  if (!state.user || state.user.access === 'Admin') {
+    return;
+  }
+
+  const interestsData = {
     orientation: valueOf('orientation'),
     prefSchool: valueOf('prefSchool'),
     sport: valueOf('sport'),
     hobby: valueOf('hobby'),
     family: valueOf('family'),
-    goal: valueOf('goal'),
-    updatedDate: new Date().toISOString().slice(0, 10),
-  });
-  if (state.user.access === 'Admin') return;
+    goal: valueOf('goal')
+  };
 
-  state.matches = null; // old scores no longer apply
-  closeModal();
-  render();
-  toast('Interests updated');
+  try {
+    const result = await apiRequest(
+      '/interests',
+      'PUT',
+      interestsData
+    );
+
+    Object.assign(state.user, result.interests);
+
+    state.matches = null;
+
+    closeModal();
+    render();
+
+    toast(result.message || 'Interests updated successfully.');
+
+  } catch (error) {
+    console.error('Failed to update interests:', error);
+    toast(error.message || 'Unable to update interests.');
+  }
 }
 
 
@@ -1099,7 +1246,7 @@ const ADMIN_TABLES = {
 
   interests: {
     title: 'Interests',
-    data: users.filter((u) => u.access !== 'Admin'),
+    data: interests,
     columns: [
       { key: 'id', label: 'User ID' },
       { key: 'orientation', label: 'Sexual Orientation' },
@@ -1518,9 +1665,35 @@ function renderIncidentsReport() {
     </div>`;
 }
 
-
 // ============================================================
 // START
 // ============================================================
+
+async function checkSession() {
+  try {
+    const result = await apiRequest('/me');
+
+    if (result.user) {
+      state.user = result.user;
+
+      if (state.user.access === 'Admin') {
+        state.page = 'admin';
+        await loadAdminData();
+      } else {
+        state.page = 'home';
+      }
+
+      if (state.user.access !== 'Admin') {
+        await loadInterests();
+      }
+    }
+  } catch (error) {
+    console.error('Session check failed:', error);
+    state.user = null;
+  }
+
+  render();
+}
+
 loadSavedTheme();
-render();
+checkSession();
