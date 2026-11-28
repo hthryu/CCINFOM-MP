@@ -1,64 +1,35 @@
-// ============================================================================
+// ============================================================
 // Sulyap front end
 //
-// A campus-first compatibility dating app. This single file holds the whole
-// browser side: rendering, state, and calls to the backend API.
-//
 // Sections:
-//    1. Constants                  (dropdown choices, limits, field options)
-//    2. App state                  (record arrays + the `state` object)
-//    3. API layer                  (apiRequest wrapper around fetch)
-//    4. Small helpers              (DOM, escaping, icons, toast, modal, forms,
-//                                   formatting, theme switch, confetti)
-//    5. Rendering shell            (sidebar, page switching, account menu)
-//    6. Auth                       (log in, 2-step sign up)
-//    7. Profile and matches        (profile card, interests, password, matching)
-//    8. Tickets, finances, premium (user-facing pages)
-//    9. Admin dashboard            (generic CRUD tables)
-//   10. Reports                    (monthly premium + profile incidents)
-//   11. Start                      (session check and boot)
-//
-// Conventions:
-//   - Every page is a function returning an HTML string. `render()` redraws the
-//     whole screen from `state`, so change state first, then call render().
-//   - The record arrays (users, payments, ...) are never reassigned. They are
-//     refilled in place with replaceArray(), because ADMIN_TABLES holds
-//     references to them.
-//   - Functions are called from inline onclick="..." attributes, so they must
-//     stay global.
-// ============================================================================
+//   1. Constants and mock data   (users, payments, tickets)
+//   2. App state
+//   3. Small helpers          
+//   4. Rendering shell           (sidebar + page switching)
+//   5. Auth                      (log in, sign up)
+//   6. Profile and matches
+//   7. Tickets, finances, premium
+//   8. Admin dashboard
+// ============================================================
 
 "use strict";
 
+// ============================================================
+// 1. CONSTANTS AND MOCK RECORDS
+// ============================================================
 
-// ============================================================================
-// 1. CONSTANTS
-// ============================================================================
-
-// ---------- Dropdown choices (shared by sign up, profile and admin forms) ----------
+// Dropdown choices
 const ORIENTATIONS = ['Straight', 'Homosexual', 'Bisexual', 'Pansexual', 'Queer', 'Asexual'];
-const SCHOOLS = [
-  'DLSU', 'ADMU', 'UPD', 'UST', 'FEU', 'UPM', 'PLM', 'NU', 'ADU', 'MAPUA',
-  'CSB', 'UE', 'CEU', 'LPU', 'JRU', 'SBU', 'AU', 'LETRAN', 'EAC', 'OTHERS',
-];
-const SPORTS = [
-  'Pickleball', 'Basketball', 'Volleyball', 'Badminton', 'Table Tennis', 'Swimming',
-  'Tennis', 'Golf', 'Martial Arts', 'Dance', 'Others',
-];
-const HOBBIES = [
-  'Gaming', 'Cooking', 'Reading', 'Drawing', 'Watching', 'Music',
-  'Partying', 'Photography', 'Eating', 'Travelling', 'Shopping', 'Others',
-];
+const SCHOOLS = ['DLSU', 'ADMU', 'UPD', 'UST', 'FEU', 'UPM', 'PLM', 'NU', 'ADU', 'MAPUA', 'CSB', 'UE', 'CEU', 'LPU', 'JRU', 'SBU', 'AU', 'LETRAN', 'EAC', 'OTHERS'];
+const SPORTS = ['Pickleball', 'Basketball', 'Volleyball', 'Badminton', 'Table Tennis' ,'Swimming', 'Tennis', 'Golf', 'Martial Arts', 'Dance', 'Others'];
+const HOBBIES = ['Gaming', 'Cooking', 'Reading', 'Drawing', 'Watching', 'Music', 'Partying', 'Photography', 'Eating', 'Travelling', 'Shopping', 'Others'];
 const FAMILY_PREFS = ['No Children', 'Want Children', 'Undecided', 'Fur Parent'];
 const GOALS = ['Long-term', 'Casual', 'Any'];
 const PAYMENT_METHODS = ['Credit Card', 'Debit Card', 'E-Wallet', 'Online'];
 const REPORT_CATEGORIES = ['Abuse/Harrasment', 'Sexual Harassment', 'Inappropriate Name', 'Racism/Sexism', 'Other'];
 
-// ---------- Business rules ----------
 const PREMIUM_PRICE = 299.00;
-const BASIC_MATCH_LIMIT = 3;   // how many matches a Basic account can see
-
-// Today's date as YYYY-MM-DD
+const BASIC_MATCH_LIMIT = 3;
 const TODAY = (() => {
   const now = new Date();
   const year = now.getFullYear();
@@ -68,8 +39,7 @@ const TODAY = (() => {
   return `${year}-${month}-${day}`;
 })();
 
-// Fixed options used by the admin "Update" form. A field listed here is drawn
-// as a dropdown, anything else becomes a plain text box (see editOptionsFor).
+// Fixed options used by the admin "Update" form
 const FIELD_OPTIONS = {
   orientation: ORIENTATIONS,
   prefSchool: SCHOOLS,
@@ -83,54 +53,24 @@ const FIELD_OPTIONS = {
   access: ['User', 'Admin'],
 };
 
-
-// ============================================================================
-// 2. APP STATE
-// ============================================================================
-
-// ---------- Records loaded from the backend ----------
-// Start empty and are filled by the load* functions. Never reassign these.
+// will hold records from backend
 let users = [];
 let payments = [];
 let tickets = [];
 let interests = [];
-let availableMatches = [];      // matches for the currently selected reporting year
-let allAvailableMatches = [];   // every eligible match, unfiltered
+let availableMatches = [];
+let allAvailableMatches = [];
 
-// ---------- UI state ----------
-const state = {
-  user: null,                   // the logged-in user object
-  page: 'home',                 // home | matches | tickets | finances | premium | admin | reports
-  authMode: 'login',            // login | signup1 | signup2
-  signupDraft: {},              // step 1 answers while signing up
-  matches: null,                // null until "Generate matches" is clicked
-  matchYearFilter: '',
-  matchUpdatedYear: '',
-  payMethod: 'Credit Card',
-  adminTab: 'profiles',
-  reportTab: 'monthly',
-  reportGenerated: {},
-  adminFilters: {},             // { tabName: { column: value } }
-  reportMonth: '2026-11',
-  incidentFilter: { userId: '', year: '', month: '', day: '' },
-};
+const API_URL = '/api';
 
-// Refills an array in place so every reference to it stays valid
-function replaceArray(target, records) {
-  target.splice(0, target.length, ...records);
-}
-
-
-// ============================================================================
-// 3. API LAYER
-// ============================================================================
-
-const API_URL = 'http://127.0.0.1:6767/api';
-
-// Calls the backend and returns the parsed JSON. Throws an Error with a
-// readable message on network failure or a non-2xx response.
 async function apiRequest(endpoint, method = 'GET', data = null) {
-  const options = { method, credentials: 'include', headers: { Accept: 'application/json' } };
+  const options = {
+    method,
+    credentials: 'include',
+    headers: {
+      Accept: 'application/json'
+    }
+  };
 
   if (data !== null) {
     options.headers['Content-Type'] = 'application/json';
@@ -154,19 +94,110 @@ async function apiRequest(endpoint, method = 'GET', data = null) {
   return result;
 }
 
+// ============================================================
+// 2. APP STATE
+// ============================================================
 
-// ============================================================================
-// 4. SMALL HELPERS
-// ============================================================================
+const state = {
+  user: null,              // the logged-in user object
+  page: 'home',            // home | matches | tickets | finances | premium | admin
+  authMode: 'login',       // login | signup1 | signup2
+  signupDraft: {},         // step 1 answers while signing up
+  matches: null,           // null until "Generate matches" is clicked
+  matchYearFilter: '',
+  matchUpdatedYear: '',
+  payMethod: 'Credit Card',
+  adminTab: 'profiles',
+  reportTab: 'monthly',
+  reportGenerated: {},
+  adminFilters: {},        // { tabName: { column: value } }
+  reportMonth: '2026-11',
+  incidentFilter: { userId: '', year: '', month: '', day: '' },
+};
 
-// ---------- DOM and lookups ----------
+function replaceArray(target, records) {
+  target.splice(0, target.length, ...records);
+}
+
+function normalizePayment(payment) {
+  const paid =
+    payment.status === true ||
+    payment.status === 1 ||
+    payment.status === '1' ||
+    payment.status === 'Paid';
+
+  const premium =
+    payment.purpose === true ||
+    payment.purpose === 1 ||
+    payment.purpose === '1' ||
+    payment.purpose === 'Premium';
+
+  return {
+    ...payment,
+    amount: Number(payment.amount) || 0,
+    status: paid ? 'Paid' : (payment.status || 'Pending'),
+    purpose: premium ? 'Premium' : (payment.purpose || 'Other')
+  };
+}
+
+async function loadFinances() {
+  if (!state.user || state.user.access === 'Admin') return;
+
+  try {
+    const result = await apiRequest('/finances');
+    replaceArray(
+      payments,
+      (result.finances || []).map(normalizePayment)
+    );
+
+    if (state.page === 'finances') render();
+  } catch (error) {
+    console.error('Failed to load finances:', error);
+    toast(error.message || 'Unable to load payment records.');
+  }
+}
+
+async function loadAdminData() {
+  try {
+    if (state.user?.access !== 'Admin') {
+      throw new Error('Unauthorized access');
+    }
+
+    const [
+      profileResult,
+      interestResult,
+      paymentResult,
+      ticketResult
+    ] = await Promise.all([
+      apiRequest('/admin/profiles'),
+      apiRequest('/admin/interests'),
+      apiRequest('/admin/finances'),
+      apiRequest('/admin/tickets')
+    ]);
+
+    replaceArray(users, profileResult.profiles || []);
+    replaceArray(interests, interestResult.interests || []);
+    replaceArray(payments,(paymentResult.finances || []).map(normalizePayment));
+    replaceArray(tickets, ticketResult.tickets || []);
+
+    render();
+
+  } catch (error) {
+    console.error('Admin data loading failed:', error);
+    toast(error.message || 'Unable to load admin records.');
+  }
+}
+
+// ============================================================
+// 3. SMALL HELPERS
+// ============================================================
+
 const $ = (selector) => document.querySelector(selector);
 const valueOf = (id) => document.getElementById(id).value;
-
-// Display name for a user id, looked up in the admin list or the match list
 const nameOf = (userId) => {
-  const user = users.find((u) => Number(u.id) === Number(userId))
-    || availableMatches.find((u) => Number(u.id) === Number(userId));
+  const user =
+    users.find((u) => Number(u.id) === Number(userId)) ||
+    availableMatches.find((u) => Number(u.id) === Number(userId));
 
   return user?.name || 'deleted user';
 };
@@ -177,22 +208,6 @@ function escapeHtml(text) {
   return String(text).replace(/[&<>"]/g, (char) => replacements[char]);
 }
 
-// ---------- Data normalising ----------
-// The backend may send status/purpose as booleans, 0/1 or words. This turns
-// them into the words the UI expects ('Paid' / 'Pending', 'Premium' / 'Other').
-function normalizePayment(payment) {
-  const paid = payment.status === true || payment.status === 1 || payment.status === '1' || payment.status === 'Paid';
-  const premium = payment.purpose === true || payment.purpose === 1 || payment.purpose === '1' || payment.purpose === 'Premium';
-
-  return {
-    ...payment,
-    amount: Number(payment.amount) || 0,
-    status: paid ? 'Paid' : (payment.status || 'Pending'),
-    purpose: premium ? 'Premium' : (payment.purpose || 'Other'),
-  };
-}
-
-// ---------- Icons and logo ----------
 // Simple 24x24 line icons for the sidebar
 const ICON_PATHS = {
   home: 'M3 11l9-8 9 8v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z',
@@ -212,7 +227,6 @@ const LOGO_HTML = `
     <img src="CCINFOM LOGO.svg" alt="Sulyap">
   </div>`;
 
-// ---------- Toast and modal ----------
 // Small message at the bottom of the screen
 function toast(message) {
   const el = document.createElement('div');
@@ -240,7 +254,7 @@ function closeModal() {
   if (overlay) overlay.remove();
 }
 
-// ---------- Form inputs ----------
+// Form inputs
 function textField(label, id, type = 'text', value = '') {
   return `
     <label class="f">
@@ -253,7 +267,6 @@ function selectField(label, id, options, selected) {
   const optionTags = options
     .map((opt) => `<option ${opt === selected ? 'selected' : ''}>${escapeHtml(opt)}</option>`)
     .join('');
-
   return `
     <label class="f">
       <span>${label}</span>
@@ -261,7 +274,6 @@ function selectField(label, id, options, selected) {
     </label>`;
 }
 
-// ---------- Display formatting ----------
 // Colored circle with the first letter of the name
 function avatar(user, sizeClass = '') {
   const id = Number(user?.id) || 0;
@@ -269,14 +281,19 @@ function avatar(user, sizeClass = '') {
   const hue = (id * 47) % 360;
 
   return `
-    <div class="av ${sizeClass}" style="background:linear-gradient(135deg,hsl(${hue} 90% 62%),var(--pk))">
+    <div class="av ${sizeClass}"
+         style="background:linear-gradient(135deg,hsl(${hue} 90% 62%),var(--pk))">
       ${escapeHtml(name[0].toUpperCase())}
     </div>`;
 }
 
 // "F · 2007 · DLSU"
 function metaLine(user) {
-  return [user.gender || 'Not specified', user.birthYear ?? '—', user.school || 'Not specified'].join(' · ');
+  return [
+    user.gender || 'Not specified',
+    user.birthYear ?? '—',
+    user.school || 'Not specified'
+  ].join(' · ');
 }
 
 // Which badge color to use for a status word
@@ -289,9 +306,7 @@ function statusClass(status) {
   return classes[status] || '';
 }
 
-// Compatibility score from 1 to 5 based on how many interests line up.
-// Note: the live score now comes from the backend (compatibilityScore), so
-// nothing currently calls this. It is kept as the original client-side version.
+// Compatibility score from 1 to 5 based on how many interests line up
 function computeScore(me, other) {
   const checks = [
     other.school === me.prefSchool,
@@ -317,13 +332,11 @@ function currentTheme() {
 
 function setTheme(theme) {
   document.documentElement.dataset.theme = theme;
-
   try {
     localStorage.setItem('theme', theme);
   } catch (error) {
     // Storage can be blocked. The switch still works for this visit.
   }
-
   document.querySelectorAll('.theme-row').forEach((row) => {
     row.classList.toggle('on', theme === 'light');
     row.setAttribute('aria-pressed', theme === 'light');
@@ -348,12 +361,15 @@ function toggleTheme() {
   transition.ready.then(() => {
     document.documentElement.animate(
       { clipPath: [hiddenStart, 'inset(0 0 0 0)'] },
-      { duration: 800, easing: 'cubic-bezier(.65, 0, .35, 1)', pseudoElement: '::view-transition-new(root)' }
+      {
+        duration: 800,
+        easing: 'cubic-bezier(.65, 0, .35, 1)',
+        pseudoElement: '::view-transition-new(root)',
+      }
     );
   });
 }
 
-// Applies the saved theme (if any) before the first render
 function loadSavedTheme() {
   try {
     const saved = localStorage.getItem('theme');
@@ -366,19 +382,17 @@ function loadSavedTheme() {
 // The switch itself. On = light mode.
 function themeSwitch() {
   const isLight = currentTheme() === 'light';
-
   return `
-    <button class="theme-row ${isLight ? 'on' : ''}" onclick="toggleTheme()" aria-pressed="${isLight}" title="Light mode">
+    <button class="theme-row ${isLight ? 'on' : ''}" onclick="toggleTheme()"
+            aria-pressed="${isLight}" title="Light mode">
       <span class="lbl">Light mode</span>
       <span class="track"><span class="knob"></span></span>
     </button>`;
 }
 
-// ---------- Effects ----------
 // Heart confetti when someone buys Premium
 function launchConfetti() {
   const emojis = ['💗', '💖', '✨', '💘'];
-
   for (let i = 0; i < 40; i++) {
     const piece = document.createElement('div');
     piece.className = 'cf';
@@ -392,11 +406,10 @@ function launchConfetti() {
 }
 
 
-// ============================================================================
-// 5. RENDERING SHELL
-// ============================================================================
+// ============================================================
+// 4. RENDERING SHELL
+// ============================================================
 
-// Sidebar entries. render() filters these by role (see below).
 const NAV_ITEMS = [
   { page: 'home', icon: 'home', label: 'Profile' },
   { page: 'matches', icon: 'heart', label: 'Matches' },
@@ -416,9 +429,12 @@ function render() {
   const me = state.user;
   const isAdmin = me.access === 'Admin';
 
-  // Admins see Dashboard and Reports. Regular users never see admin pages.
+  // Admins see Profile, Dashboard, and Reports.
+  // Regular users never see admin pages.
   const navItems = NAV_ITEMS.filter((item) => {
-    return isAdmin ? ['admin', 'reports'].includes(item.page) : !['admin', 'reports'].includes(item.page);
+    return isAdmin
+      ? ['admin', 'reports'].includes(item.page)
+      : !['admin', 'reports'].includes(item.page);
   });
 
   const navButtons = navItems.map((item) => `
@@ -456,7 +472,6 @@ function render() {
     </div>`;
 }
 
-// Picks the page function that matches state.page
 function renderCurrentPage() {
   const pages = {
     home: renderHome,
@@ -476,7 +491,6 @@ function goTo(page) {
   window.scrollTo(0, 0);
 }
 
-// Right-hand column: just the Premium upsell for Basic users
 function renderRightColumn() {
   const me = state.user;
   const showUpsell = !me.isPremium && me.access !== 'Admin';
@@ -498,12 +512,13 @@ function openAccountMenu() {
     <h3>${escapeHtml(state.user.name)}</h3>
     <div class="acts" style="justify-content:stretch;flex-direction:column">
       <button class="ghost" onclick="openPasswordModal()">Change password</button>
-      ${state.user.access !== 'Admin' ? `<button class="ghost" onclick="openInterestsModal()">Update interests</button>` : ''}
+      ${state.user.access !== 'Admin' ? `
+        <button class="ghost" onclick="openInterestsModal()">Update interests</button>
+      ` : ''}
       <button class="ghost bad" onclick="logOut()">Log out</button>
     </div>`);
 }
 
-// Ends the session on the backend, then wipes every bit of local data
 async function logOut() {
   try {
     await apiRequest('/logout', 'POST');
@@ -530,11 +545,10 @@ async function logOut() {
 }
 
 
-// ============================================================================
-// 6. AUTH (log in + 2-step sign up)
-// ============================================================================
+// ============================================================
+// 5. AUTH (log in + 2-step sign up)
+// ============================================================
 
-// Full-screen login / sign up layout: pink hero panel on the left, form on the right
 function renderAuth() {
   // Floating hearts in the pink panel
   let hearts = '';
@@ -571,7 +585,6 @@ function setAuthMode(mode) {
   renderAuth();
 }
 
-// The form changes with state.authMode: login, signup1 (account), signup2 (interests)
 function renderAuthForm() {
   const draft = state.signupDraft;
 
@@ -617,7 +630,6 @@ function renderAuthForm() {
     <p><button class="lnk" onclick="setAuthMode('signup1')">Back</button></p>`;
 }
 
-// Logs in, then loads whatever the role needs (admin data or user data)
 async function handleLogin() {
   const email = valueOf('email').trim().toLowerCase();
   const password = valueOf('password');
@@ -628,13 +640,20 @@ async function handleLogin() {
   }
 
   try {
-    const result = await apiRequest('/login', 'POST', { email, password });
+    const result = await apiRequest('/login', 'POST', {
+      email,
+      password
+    });
 
     state.user = result.user;
     await loadInterests();
 
     if (state.user.access !== 'Admin') {
-      await Promise.all([loadMatches(), loadTickets(), loadFinances()]);
+      await Promise.all([
+        loadMatches(),
+        loadTickets(),
+        loadFinances()
+      ]);
     }
 
     state.matches = null;
@@ -646,12 +665,12 @@ async function handleLogin() {
       state.page = 'home';
       render();
     }
+
   } catch (error) {
     toast(error.message || 'Invalid email or password');
   }
 }
 
-// Sign up step 1: validate the account details and keep them in signupDraft
 function handleSignupStep1() {
   const email = valueOf('email').trim().toLowerCase();
   const name = valueOf('displayName').trim();
@@ -681,13 +700,12 @@ function handleSignupStep1() {
     name,
     birthYear,
     gender: valueOf('gender'),
-    school: valueOf('school'),
+    school: valueOf('school')
   };
 
   setAuthMode('signup2');
 }
 
-// Sign up step 2: send everything to the backend, then log the new user in
 async function handleSignupDone() {
   const d = state.signupDraft;
 
@@ -697,92 +715,78 @@ async function handleSignupDone() {
     sport: valueOf('sport'),
     hobby: valueOf('hobby'),
     family: valueOf('family'),
-    goal: valueOf('goal'),
+    goal: valueOf('goal')
   };
 
   try {
-    const result = await apiRequest('/signup', 'POST', { ...d, interests: interestsData });
-    const loginResult = await apiRequest('/login', 'POST', { email: d.email, password: d.password });
+    const result = await apiRequest('/signup', 'POST', {
+      ...d,
+      interests: interestsData
+    });
+
+    const loginResult = await apiRequest('/login', 'POST', {
+      email: d.email,
+      password: d.password
+    });
 
     state.user = loginResult.user;
     await loadInterests();
-    await Promise.all([loadMatches(), loadTickets(), loadFinances()]);
+    await Promise.all([
+      loadMatches(),
+      loadTickets(),
+      loadFinances()
+    ]);
     state.matches = null;
     state.page = 'home';
     state.signupDraft = {};
 
     render();
     toast('Welcome to Sulyap');
+
   } catch (error) {
     toast(error.message || 'Unable to create account');
   }
 }
 
+// ============================================================
+// 6. PROFILE AND MATCHES
+// ============================================================
 
-// ============================================================================
-// 7. PROFILE AND MATCHES
-// ============================================================================
-
-// ---------- Profile: loading and saving ----------
-async function loadProfile() {
-  try {
-    const result = await apiRequest('/profile');
-
-    state.user = { ...state.user, ...result.profile };
-
-    render();
-  } catch (error) {
-    toast(error.message || 'Unable to load profile.');
-  }
-}
-
-async function saveProfileChanges() {
-  const name = valueOf('editName').trim();
-  const gender = valueOf('editGender');
-  const school = valueOf('editSchool');
-
-  if (!name) {
-    toast('Display name cannot be empty.');
-    return;
-  }
-
-  try {
-    const result = await apiRequest('/profile', 'PUT', { name, gender, school });
-
-    state.user.name = name;
-    state.user.gender = gender;
-    state.user.school = school;
-
-    closeModal();
-    render();
-
-    toast(result.message || 'Profile updated successfully.');
-  } catch (error) {
-    toast(error.message || 'Unable to update profile.');
-  }
-}
-
-// ---------- Profile: display ----------
 // Profile header card. `isOwn` decides which buttons show.
-function renderProfileCard(user, isOwn) {
+function renderProfileCard(user, isOwn, matchedFields = []) {
   const tags = [
-    user.orientation,
-    user.prefSchool ? `${user.prefSchool} preferred` : null,
-    user.sport,
-    user.hobby,
-    user.family,
-    user.goal,
+    { field: 'sport', value: user.sport },
+    { field: 'hobby', value: user.hobby },
+    { field: 'family_preferences', value: user.family },
+    { field: 'relationship_goals', value: user.goal },
+    {
+      field: 'preferred_school',
+      value: user.prefSchool ? `${user.prefSchool} preferred` : null
+    },
+    { field: 'orientation', value: user.orientation }
   ]
-    .filter(Boolean)
-    .map((tag) => `<span class="tag">${escapeHtml(tag)}</span>`)
+    .filter((tag) => tag.value)
+    .map((tag) => {
+      const highlighted = isMatchingField(tag.field, { matched_fields: matchedFields });
+
+      return `
+        <span class="tag ${highlighted ? 'matching-characteristic' : ''}">
+          ${escapeHtml(tag.value)}
+        </span>
+      `;
+    })
     .join('');
 
-  const badgeText = user.access === 'Admin' ? 'Admin' : (user.isPremium ? 'Premium' : 'Basic');
+  const badgeText = user.access === 'Admin'
+    ? 'Admin'
+    : (user.isPremium ? 'Premium' : 'Basic');
 
   const buttons = isOwn
     ? `
       <button class="ghost" onclick="openEditProfileModal()">Edit profile</button>
-      ${state.user.access !== 'Admin' ? `<button class="ghost" onclick="openInterestsModal()">Update interests</button>` : ''}
+      ${state.user.access !== 'Admin'
+        ? `<button class="ghost" onclick="openInterestsModal()">Update interests</button>`
+        : ''}
       <button class="ghost" onclick="openPasswordModal()">Change password</button>
     `
     : `<button class="ghost bad" onclick="openReportModal(${user.id})">Report</button>`;
@@ -803,7 +807,116 @@ function renderProfileCard(user, isOwn) {
     </div>`;
 }
 
-// The home page: own profile plus the top matches
+function isMatchingField(field, match) {
+  const matchedFields = match?.matched_fields || [];
+  return matchedFields.includes(field);
+}
+
+function openProfileModal(userId) {
+  const user =
+    availableMatches.find((u) => Number(u.id) === Number(userId)) ||
+    users.find((u) => Number(u.id) === Number(userId));
+
+  if (!user) {
+    toast('Unable to find this profile.');
+    return;
+  }
+
+  openModal(`
+    ${renderProfileCard(user, false, user.matched_fields || [])}
+    <div class="acts" style="padding:0 18px 18px">
+      <button class="ghost" onclick="closeModal()">Close</button>
+    </div>
+  `, 'wide');
+}
+
+async function loadProfile() {
+  try {
+    const result = await apiRequest('/profile');
+
+    state.user = {
+      ...state.user,
+      ...result.profile
+    };
+
+    render();
+
+  } catch (error) {
+    toast(error.message || 'Unable to load profile.');
+  }
+}
+
+async function saveProfileChanges() {
+  const name = valueOf('editName').trim();
+  const gender = valueOf('editGender');
+  const school = valueOf('editSchool');
+
+  if (!name) {
+    toast('Display name cannot be empty.');
+    return;
+  }
+
+  try {
+    const result = await apiRequest('/profile', 'PUT', {
+      name,
+      gender,
+      school
+    });
+
+    state.user.name = name;
+    state.user.gender = gender;
+    state.user.school = school;
+
+    closeModal();
+    render();
+
+    toast(result.message || 'Profile updated successfully.');
+
+  } catch (error) {
+    toast(error.message || 'Unable to update profile.');
+  }
+}
+
+async function loadInterests() {
+  if (!state.user || state.user.access === 'Admin') return;
+
+  try {
+    const result = await apiRequest('/interests');
+
+    if (result.interests) {
+      Object.assign(state.user, result.interests);
+    }
+  } catch (error) {
+    console.error('Failed to load interests:', error);
+  }
+}
+
+async function loadMatches(year = null) {
+  if (!state.user || state.user.access === 'Admin') return;
+
+  try {
+    const endpoint = year
+      ? `/matches?year=${encodeURIComponent(year)}`
+      : '/matches';
+
+    const result = await apiRequest(endpoint);
+    const matches = result.matches || [];
+
+    replaceArray(availableMatches, matches);
+
+    if (!year) {
+      replaceArray(allAvailableMatches, matches);
+    }
+
+    console.log('Loaded matches:', matches);
+    console.log('All available matches:', allAvailableMatches);
+
+  } catch (error) {
+    console.error('Failed to load matches:', error);
+    toast(error.message || 'Unable to load matches.');
+  }
+}
+
 function renderHome() {
   const me = state.user;
   const topThree = state.matches ? state.matches.slice(0, BASIC_MATCH_LIMIT) : null;
@@ -832,27 +945,167 @@ function renderHome() {
     ${upsell}`;
 }
 
-function openEditProfileModal() {
-  const me = state.user;
+// Scores every eligible user against the current user, best first
+function generateMatches() {
+  if (!allAvailableMatches.length) {
+    toast('No eligible profiles are available yet.');
+    return;
+  }
+
+  const years = [
+    ...new Set(
+      allAvailableMatches
+        .map((user) => user.updatedDate?.slice(0, 4))
+        .filter(Boolean)
+    )
+  ].sort((a, b) => Number(b) - Number(a));
+
+  if (!years.length) {
+    toast('No interest records are available for reporting.');
+    return;
+  }
 
   openModal(`
-    <h3>Edit profile</h3>
-
-    ${textField('Display name', 'editName', 'text', me.name)}
-    ${selectField('Gender', 'editGender', ['Male', 'Female', 'Non-binary'], me.gender)}
-    ${selectField('School', 'editSchool', SCHOOLS, me.school)}
-
+    <h3>Generate compatibility report</h3>
+    ${selectField('Reporting year', 'matchUpdatedYear', years)}
     <div class="acts">
       <button class="ghost" onclick="closeModal()">Cancel</button>
-      <button class="cta" onclick="saveProfileChanges()">Save changes</button>
+      <button class="cta" onclick="confirmGenerateMatches()">
+        Generate report
+      </button>
     </div>
   `);
 }
 
-// Opens another user's profile (from a match row). Offers a Report button.
+async function confirmGenerateMatches() {
+  const selectedYear = valueOf('matchUpdatedYear');
+
+  if (!selectedYear) {
+    toast('Please select a reporting year.');
+    return;
+  }
+
+  try {
+    const result = await apiRequest(
+      `/matches?year=${encodeURIComponent(selectedYear)}`
+    );
+
+    replaceArray(availableMatches, result.matches || []);
+
+    state.matchUpdatedYear = selectedYear;
+    state.matchYearFilter = '';
+
+    state.matches = availableMatches.map((other) => ({
+      ...other,
+      score: other.compatibilityScore
+    }));
+
+    closeModal();
+
+    toast('Compatibility report generated.');
+    render();
+
+  } catch (error) {
+    console.error('Failed to generate compatibility report:', error);
+    toast(error.message || 'Unable to generate compatibility report.');
+  }
+}
+
+function renderMatchRow(match, animationIndex, rank) {
+  const score = Number(match.compatibilityScore ?? match.score ?? 0);
+
+  return `
+    <div class="item" style="--i:${animationIndex}" onclick="openProfileModal(${match.id})">
+      <div class="rk">${rank}</div>
+      ${avatar(match)}
+      <div class="grow">
+        <b>${escapeHtml(match.name)}</b>
+        <span class="mut">${metaLine(match)}</span>
+        <div class="bar" style="--w:${score}%"><i></i></div>
+      </div>
+      <b>${score.toFixed(2)}%</b>
+    </div>`;
+}
+
+function renderMatches() {
+  const me = state.user;
+  const header = `
+    <div class="head">
+      <h2>Matches</h2>
+      <button class="cta" onclick="generateMatches()">Generate matches</button>
+    </div>`;
+
+  if (!state.matches) {
+    return `
+      ${header}<div class="empty"><div class="big">💘</div><p>Please generate matches first.</p></div>
+          <div class="card" style="--i:1">
+      <h3 style="margin:0 0 6px">How matching works</h3>
+      <div class="mut">
+        Compatibility is calculated by comparing users' interests, with a user's preferred school and relationship goals weighted more heavily than 
+        sports, hobbies, and family preferences. 
+        <br><br>
+        Sexual orientation is used as an eligibility criterion to filter out incompatible matches 
+        rather than contribute to the score. 
+        <br><br>
+        Results are ranked by their weighted compatibility percentage, from highest to lowest.
+      </div>
+    </div>`;
+  }
+
+  // Year filter options come from the interests update dates
+  const years = [...new Set(
+    state.matches
+      .map((m) => m.updatedDate?.slice(0, 4))
+      .filter(Boolean)
+  )].sort((a, b) => b - a);
+
+  const yearOptions = years
+    .map((y) => `<option ${String(y) === String(state.matchYearFilter) ? 'selected' : ''}>${y}</option>`)
+    .join('');
+
+  // Basic accounts only see the top few. Rank always uses the full list.
+  const filteredMatches = state.matches.filter((m) =>
+    !state.matchYearFilter ||
+    m.updatedDate?.startsWith(state.matchYearFilter)
+  );
+
+  const limit = me.isPremium
+    ? filteredMatches.length
+    : BASIC_MATCH_LIMIT;
+
+  const visible = filteredMatches.slice(0, limit);
+
+  const rows = visible.map((match, index) => {
+    const rank = state.matches.findIndex((m) => m.id === match.id) + 1;
+    return renderMatchRow(match, index, rank);
+  }).join('');
+
+  const upsell = me.isPremium ? '' : `
+    <div class="card pr">
+      <div>
+        <b>Want more than ${BASIC_MATCH_LIMIT}?</b>
+        <div class="mut">Premium unlocks every match.</div>
+      </div>
+      <button class="cta" onclick="goTo('premium')">Go Premium</button>
+    </div>`;
+
+  return `
+    ${header}
+    <div class="fil">
+      <select onchange="state.matchYearFilter = this.value; render()">
+        <option value="">Filter by last time updated</option>
+        ${yearOptions}
+      </select>
+      <span class="mut" style="align-self:center"></span>
+    </div>
+    ${rows || '<div class="empty">No matches for this year.</div>'}
+    ${upsell}`;
+}
+
 function openProfileModal(userId) {
-  const user = availableMatches.find((u) => Number(u.id) === Number(userId))
-    || users.find((u) => Number(u.id) === Number(userId));
+  const user =
+    availableMatches.find((u) => Number(u.id) === Number(userId)) ||
+    users.find((u) => Number(u.id) === Number(userId));
 
   if (!user) {
     toast('Unable to find this profile.');
@@ -860,14 +1113,96 @@ function openProfileModal(userId) {
   }
 
   openModal(`
-    ${renderProfileCard(user, false)}
+    ${renderProfileCard(user, false, user.matched_fields || [])}
     <div class="acts" style="padding:0 18px 18px">
       <button class="ghost" onclick="closeModal()">Close</button>
     </div>
   `, 'wide');
 }
 
-// ---------- Password ----------
+function openReportModal(userId) {
+  const user =
+    availableMatches.find((u) => Number(u.id) === Number(userId)) ||
+    users.find((u) => Number(u.id) === Number(userId));
+
+  if (!user) {
+    toast('Unable to find this profile.');
+    return;
+  }
+
+  openModal(`
+    <h3>Report ${escapeHtml(user.name)}?</h3>
+    ${selectField('Category', 'reportCategory', REPORT_CATEGORIES)}
+    <label class="f">
+      <span>Details</span>
+      <textarea id="reportDetails" rows="4" placeholder="Tell us what happened"></textarea>
+    </label>
+    <div class="acts">
+      <button class="ghost" onclick="closeModal()">Cancel</button>
+      <button class="cta" onclick="submitReport(${Number(userId)})">
+        Report user
+      </button>
+    </div>
+  `);
+}
+
+async function submitReport(reportedId) {
+  const reason = valueOf('reportDetails').trim();
+  const category = valueOf('reportCategory');
+
+  if (!state.user) {
+    toast('Please log in first.');
+    return;
+  }
+
+  if (
+    !Number.isInteger(Number(reportedId)) ||
+    Number(reportedId) === Number(state.user.id) ||
+    !reason ||
+    !REPORT_CATEGORIES.includes(category)
+  ) {
+    toast('Select another profile, a valid category, and provide details.');
+    return;
+  }
+
+  try {
+    const result = await apiRequest('/tickets', 'POST', {
+      reportedId: Number(reportedId),
+      category,
+      reason
+    });
+
+    closeModal();
+
+    await loadTickets();
+
+    toast(result.message || 'Ticket filed successfully.');
+  } catch (error) {
+    console.error('Failed to file ticket:', error);
+    toast(error.message || 'Unable to file ticket.');
+  }
+}
+
+async function loadTickets() {
+  if (!state.user || state.user.access === 'Admin') {
+    return;
+  }
+
+  try {
+    const result = await apiRequest('/tickets');
+
+    replaceArray(tickets, result.tickets || []);
+
+    if (state.page === 'tickets') {
+      render();
+    }
+
+  } catch (error) {
+    console.error('Failed to load tickets:', error);
+    toast(error.message || 'Unable to load tickets.');
+  }
+}
+
 function openPasswordModal() {
   openModal(`
     <h3>Change password</h3>
@@ -898,35 +1233,27 @@ async function savePassword() {
   }
 
   try {
-    const result = await apiRequest('/password', 'PUT', { currentPassword, newPassword });
+    const result = await apiRequest(
+      '/password',
+      'PUT',
+      {
+        currentPassword,
+        newPassword
+      }
+    );
 
     closeModal();
     toast(result.message || 'Password changed successfully.');
+
   } catch (error) {
     console.error('Failed to change password:', error);
     toast(error.message || 'Unable to change password.');
   }
 }
 
-// ---------- Interests (the data that drives matching) ----------
-async function loadInterests() {
-  if (!state.user || state.user.access === 'Admin') return;
-
-  try {
-    const result = await apiRequest('/interests');
-
-    if (result.interests) {
-      Object.assign(state.user, result.interests);
-    }
-  } catch (error) {
-    console.error('Failed to load interests:', error);
-  }
-}
-
 function openInterestsModal() {
   const me = state.user;
   if (state.user.access === 'Admin') return;
-
   openModal(`
     <h3>Update interests</h3>
     <div class="g2">
@@ -943,7 +1270,6 @@ function openInterestsModal() {
     </div>`);
 }
 
-// Saves interests, then clears the generated matches so they must be regenerated
 async function saveInterests() {
   if (!state.user || state.user.access === 'Admin') {
     return;
@@ -955,11 +1281,15 @@ async function saveInterests() {
     sport: valueOf('sport'),
     hobby: valueOf('hobby'),
     family: valueOf('family'),
-    goal: valueOf('goal'),
+    goal: valueOf('goal')
   };
 
   try {
-    const result = await apiRequest('/interests', 'PUT', interestsData);
+    const result = await apiRequest(
+      '/interests',
+      'PUT',
+      interestsData
+    );
 
     Object.assign(state.user, result.interests);
 
@@ -973,263 +1303,22 @@ async function saveInterests() {
     render();
 
     toast(result.message || 'Interests updated successfully.');
+
   } catch (error) {
     console.error('Failed to update interests:', error);
     toast(error.message || 'Unable to update interests.');
   }
 }
 
-// ---------- Matches: loading ----------
-// Loads eligible matches. With no year, the result also fills the unfiltered list.
-async function loadMatches(year = null) {
-  if (!state.user || state.user.access === 'Admin') return;
 
-  try {
-    const endpoint = year ? `/matches?year=${encodeURIComponent(year)}` : '/matches';
+// ============================================================
+// 7. TICKETS, FINANCES, PREMIUM
+// ============================================================
 
-    const result = await apiRequest(endpoint);
-    const matches = result.matches || [];
-
-    replaceArray(availableMatches, matches);
-
-    if (!year) {
-      replaceArray(allAvailableMatches, matches);
-    }
-
-    console.log('Loaded matches:', matches);
-    console.log('All available matches:', allAvailableMatches);
-  } catch (error) {
-    console.error('Failed to load matches:', error);
-    toast(error.message || 'Unable to load matches.');
-  }
-}
-
-// ---------- Matches: generating and display ----------
-// Step 1: ask which reporting year to use (years come from interest update dates)
-function generateMatches() {
-  if (!allAvailableMatches.length) {
-    toast('No eligible profiles are available yet.');
-    return;
-  }
-
-  const years = [
-    ...new Set(allAvailableMatches.map((user) => user.updatedDate?.slice(0, 4)).filter(Boolean)),
-  ].sort((a, b) => Number(b) - Number(a));
-
-  if (!years.length) {
-    toast('No interest records are available for reporting.');
-    return;
-  }
-
-  openModal(`
-    <h3>Generate compatibility report</h3>
-    ${selectField('Reporting year', 'matchUpdatedYear', years)}
-    <div class="acts">
-      <button class="ghost" onclick="closeModal()">Cancel</button>
-      <button class="cta" onclick="confirmGenerateMatches()">Generate report</button>
-    </div>
-  `);
-}
-
-// Step 2: fetch the matches for that year and store them, ranked, in state.matches
-async function confirmGenerateMatches() {
-  const selectedYear = valueOf('matchUpdatedYear');
-
-  if (!selectedYear) {
-    toast('Please select a reporting year.');
-    return;
-  }
-
-  try {
-    const result = await apiRequest(`/matches?year=${encodeURIComponent(selectedYear)}`);
-
-    replaceArray(availableMatches, result.matches || []);
-
-    state.matchUpdatedYear = selectedYear;
-    state.matchYearFilter = '';
-
-    state.matches = availableMatches.map((other) => ({ ...other, score: other.compatibilityScore }));
-
-    closeModal();
-
-    toast('Compatibility report generated.');
-    render();
-  } catch (error) {
-    console.error('Failed to generate compatibility report:', error);
-    toast(error.message || 'Unable to generate compatibility report.');
-  }
-}
-
-// One clickable row in a match list. `rank` is the position in the full list.
-function renderMatchRow(match, animationIndex, rank) {
-  const score = Number(match.compatibilityScore ?? match.score ?? 0);
-
-  return `
-    <div class="item" style="--i:${animationIndex}" onclick="openProfileModal(${match.id})">
-      <div class="rk">${rank}</div>
-      ${avatar(match)}
-      <div class="grow">
-        <b>${escapeHtml(match.name)}</b>
-        <span class="mut">${metaLine(match)}</span>
-        <div class="bar" style="--w:${score}%"><i></i></div>
-      </div>
-      <b>${score.toFixed(2)}%</b>
-    </div>`;
-}
-
-// The Matches page. Basic accounts only see the top few matches.
-function renderMatches() {
-  const me = state.user;
-  const header = `
-    <div class="head">
-      <h2>Matches</h2>
-      <button class="cta" onclick="generateMatches()">Generate matches</button>
-    </div>`;
-
-  if (!state.matches) {
-    return `
-      ${header}<div class="empty"><div class="big">💘</div><p>Please generate matches first.</p></div>
-      <div class="card" style="--i:1">
-        <h3 style="margin:0 0 6px">How matching works</h3>
-        <div class="mut">
-          Compatibility is calculated by comparing users' interests, with a user's preferred school and relationship goals weighted more heavily than
-          sports, hobbies, and family preferences.
-          <br><br>
-          Sexual orientation is used as an eligibility criterion to filter out incompatible matches
-          rather than contribute to the score.
-          <br><br>
-          Results are ranked by their weighted compatibility percentage, from highest to lowest.
-        </div>
-      </div>`;
-  }
-
-  // Year filter options come from the interests update dates
-  const years = [...new Set(state.matches.map((m) => m.updatedDate?.slice(0, 4)).filter(Boolean))].sort((a, b) => b - a);
-
-  const yearOptions = years
-    .map((y) => `<option ${String(y) === String(state.matchYearFilter) ? 'selected' : ''}>${y}</option>`)
-    .join('');
-
-  // Basic accounts only see the top few. Rank always uses the full list.
-  const filteredMatches = state.matches.filter((m) => !state.matchYearFilter || m.updatedDate?.startsWith(state.matchYearFilter));
-
-  const limit = me.isPremium ? filteredMatches.length : BASIC_MATCH_LIMIT;
-  const visible = filteredMatches.slice(0, limit);
-
-  const rows = visible.map((match, index) => {
-    const rank = state.matches.findIndex((m) => m.id === match.id) + 1;
-    return renderMatchRow(match, index, rank);
-  }).join('');
-
-  const upsell = me.isPremium ? '' : `
-    <div class="card pr">
-      <div>
-        <b>Want more than ${BASIC_MATCH_LIMIT}?</b>
-        <div class="mut">Premium unlocks every match.</div>
-      </div>
-      <button class="cta" onclick="goTo('premium')">Go Premium</button>
-    </div>`;
-
-  return `
-    ${header}
-    <div class="fil">
-      <select onchange="state.matchYearFilter = this.value; render()">
-        <option value="">Filter by last time updated</option>
-        ${yearOptions}
-      </select>
-      <span class="mut" style="align-self:center"></span>
-    </div>
-    ${rows || '<div class="empty">No matches for this year.</div>'}
-    ${upsell}`;
-}
-
-
-// ============================================================================
-// 8. TICKETS, FINANCES, PREMIUM
-// ============================================================================
-
-// ---------- Tickets: loading ----------
-async function loadTickets() {
-  if (!state.user || state.user.access === 'Admin') {
-    return;
-  }
-
-  try {
-    const result = await apiRequest('/tickets');
-
-    replaceArray(tickets, result.tickets || []);
-
-    if (state.page === 'tickets') {
-      render();
-    }
-  } catch (error) {
-    console.error('Failed to load tickets:', error);
-    toast(error.message || 'Unable to load tickets.');
-  }
-}
-
-// ---------- Tickets: reporting a profile ----------
-// Report form opened from a profile card
-function openReportModal(userId) {
-  const user = availableMatches.find((u) => Number(u.id) === Number(userId))
-    || users.find((u) => Number(u.id) === Number(userId));
-
-  if (!user) {
-    toast('Unable to find this profile.');
-    return;
-  }
-
-  openModal(`
-    <h3>Report ${escapeHtml(user.name)}?</h3>
-    ${selectField('Category', 'reportCategory', REPORT_CATEGORIES)}
-    <label class="f">
-      <span>Details</span>
-      <textarea id="reportDetails" rows="4" placeholder="Tell us what happened"></textarea>
-    </label>
-    <div class="acts">
-      <button class="ghost" onclick="closeModal()">Cancel</button>
-      <button class="cta" onclick="submitReport(${Number(userId)})">Report user</button>
-    </div>
-  `);
-}
-
-// Validates the report form and files the ticket. Used by both report forms.
-async function submitReport(reportedId) {
-  const reason = valueOf('reportDetails').trim();
-  const category = valueOf('reportCategory');
-
-  if (!state.user) {
-    toast('Please log in first.');
-    return;
-  }
-
-  if (
-    !Number.isInteger(Number(reportedId))
-    || Number(reportedId) === Number(state.user.id)
-    || !reason
-    || !REPORT_CATEGORIES.includes(category)
-  ) {
-    toast('Select another profile, a valid category, and provide details.');
-    return;
-  }
-
-  try {
-    const result = await apiRequest('/tickets', 'POST', { reportedId: Number(reportedId), category, reason });
-
-    closeModal();
-
-    await loadTickets();
-
-    toast(result.message || 'Ticket filed successfully.');
-  } catch (error) {
-    console.error('Failed to file ticket:', error);
-    toast(error.message || 'Unable to file ticket.');
-  }
-}
-
-// ---------- Tickets: page ----------
 function renderTickets() {
-  const mine = tickets.filter((t) => Number(t.reporterId) === Number(state.user.id));
+  const mine = tickets.filter(
+    (t) => Number(t.reporterId) === Number(state.user.id)
+  );
 
   const cards = mine.map((t, index) => `
     <div class="card" style="--i:${index}">
@@ -1256,7 +1345,6 @@ function renderTickets() {
     ${cards || emptyState}`;
 }
 
-// "File ticket" button: pick any eligible profile from a dropdown
 async function openFileTicketModal() {
   if (!state.user || state.user.access === 'Admin') {
     toast('You cannot file a ticket using this account.');
@@ -1266,7 +1354,8 @@ async function openFileTicketModal() {
   // Load the latest eligible profiles before displaying the form.
   await loadMatches();
 
-  const others = allAvailableMatches.filter((user) => Number(user.id) !== Number(state.user.id));
+  const others = allAvailableMatches
+    .filter((user) => Number(user.id) !== Number(state.user.id));
 
   if (!others.length) {
     toast('There are no eligible profiles available to report.');
@@ -1283,17 +1372,19 @@ async function openFileTicketModal() {
 
     <label class="f">
       <span>Details</span>
-      <textarea id="reportDetails" rows="4" placeholder="Describe the issue"></textarea>
+      <textarea id="reportDetails" rows="4"
+        placeholder="Describe the issue"></textarea>
     </label>
 
     <div class="acts">
       <button class="ghost" onclick="closeModal()">Cancel</button>
-      <button class="cta" onclick="submitTicketFromForm()">File ticket</button>
+      <button class="cta" onclick="submitTicketFromForm()">
+        File ticket
+      </button>
     </div>
   `);
 }
 
-// Reads the "id · name" dropdown value and hands the id to submitReport
 function submitTicketFromForm() {
   const selected = valueOf('ticketTarget');
   const reportedId = Number.parseInt(selected, 10);
@@ -1306,23 +1397,10 @@ function submitTicketFromForm() {
   submitReport(reportedId);
 }
 
-// ---------- Finances ----------
-async function loadFinances() {
-  if (!state.user || state.user.access === 'Admin') return;
-
-  try {
-    const result = await apiRequest('/finances');
-    replaceArray(payments, (result.finances || []).map(normalizePayment));
-
-    if (state.page === 'finances') render();
-  } catch (error) {
-    console.error('Failed to load finances:', error);
-    toast(error.message || 'Unable to load payment records.');
-  }
-}
-
 function renderFinances() {
-  const mine = payments.filter((p) => Number(p.userId) === Number(state.user.id));
+  const mine = payments.filter(
+    (p) => Number(p.userId) === Number(state.user.id)
+  );
 
   const rows = mine.map((p, index) => `
     <div class="item" style="--i:${index};cursor:default">
@@ -1341,7 +1419,6 @@ function renderFinances() {
     ${rows || '<div class="empty"><div class="big">👛</div><p>No payments yet.</p></div>'}`;
 }
 
-// ---------- Premium ----------
 function renderPremium() {
   if (state.user.isPremium) {
     return `
@@ -1373,7 +1450,6 @@ function renderPremium() {
     </div>`;
 }
 
-// Buys Premium. The local account only upgrades after the backend confirms.
 async function buyPremium() {
   if (!state.user || state.user.access === 'Admin') {
     toast('This account cannot purchase Premium.');
@@ -1397,7 +1473,9 @@ async function buyPremium() {
   }
 
   try {
-    const result = await apiRequest('/premium/purchase', 'POST', { paymentMethod: state.payMethod });
+    const result = await apiRequest('/premium/purchase', 'POST', {
+      paymentMethod: state.payMethod
+    });
 
     // Update the local account only after backend confirmation.
     state.user.isPremium = true;
@@ -1424,39 +1502,10 @@ async function buyPremium() {
   }
 }
 
+// ============================================================
+// 8. ADMIN DASHBOARD
+// ============================================================
 
-// ============================================================================
-// 9. ADMIN DASHBOARD
-// ============================================================================
-
-// ---------- Loading ----------
-// Loads all four admin tables at once, then redraws
-async function loadAdminData() {
-  try {
-    if (state.user?.access !== 'Admin') {
-      throw new Error('Unauthorized access');
-    }
-
-    const [profileResult, interestResult, paymentResult, ticketResult] = await Promise.all([
-      apiRequest('/admin/profiles'),
-      apiRequest('/admin/interests'),
-      apiRequest('/admin/finances'),
-      apiRequest('/admin/tickets'),
-    ]);
-
-    replaceArray(users, profileResult.profiles || []);
-    replaceArray(interests, interestResult.interests || []);
-    replaceArray(payments, (paymentResult.finances || []).map(normalizePayment));
-    replaceArray(tickets, ticketResult.tickets || []);
-
-    render();
-  } catch (error) {
-    console.error('Admin data loading failed:', error);
-    toast(error.message || 'Unable to load admin records.');
-  }
-}
-
-// ---------- Table definitions ----------
 // Describes each admin table: which array it reads, which columns to show,
 // which columns can be filtered, and which fields the "Update" form edits.
 const ADMIN_TABLES = {
@@ -1532,7 +1581,9 @@ const ADMIN_TABLES = {
 
 // Value shown in a table cell (uses the column's format function if it has one)
 function cellValue(row, column) {
-  const value = column.format ? column.format(row) : row[column.key];
+  const value = column.format
+    ? column.format(row)
+    : row[column.key];
 
   if (column.key === 'isPremium') {
     return value ? 'Premium' : 'Basic';
@@ -1545,12 +1596,15 @@ function cellValue(row, column) {
   return value ?? '—';
 }
 
-// ---------- Dashboard page ----------
 function renderAdmin() {
-  const tableTabs = Object.keys(ADMIN_TABLES).map((key) => [key, ADMIN_TABLES[key].title]);
+  const tableTabs = Object.keys(ADMIN_TABLES).map((key) => [
+    key,
+    ADMIN_TABLES[key].title
+  ]);
 
   const tabButtons = tableTabs.map(([key, title]) => `
-    <button class="${state.adminTab === key ? 'on' : ''}" onclick="state.adminTab = '${key}'; render()">
+    <button class="${state.adminTab === key ? 'on' : ''}"
+            onclick="state.adminTab = '${key}'; render()">
       ${title}
     </button>
   `).join('');
@@ -1568,7 +1622,6 @@ function renderAdmin() {
   `;
 }
 
-// One filterable table with View / Edit / Delete buttons on each row
 function renderAdminTable(tabName) {
   const table = ADMIN_TABLES[tabName];
   const activeFilters = state.adminFilters[tabName] || {};
@@ -1584,14 +1637,16 @@ function renderAdminTable(tabName) {
   // One dropdown per filterable column, built from the values that exist
   const filterDropdowns = table.filters.map((key) => {
     const column = columnFor(key);
-    const values = [...new Set(table.data.map((row) => cellValue(row, column)))].filter((value) => value !== '—');
+    const values = [...new Set(
+      table.data.map((row) => cellValue(row, column))
+    )].filter((value) => value !== '—');
 
     const options = values.map((value) => `
-      <option value="${escapeHtml(value)}" ${String(activeFilters[key]) === String(value) ? 'selected' : ''}>
+      <option value="${escapeHtml(value)}"
+        ${String(activeFilters[key]) === String(value) ? 'selected' : ''}>
         ${escapeHtml(value)}
       </option>
     `).join('');
-
     return `
       <select onchange="setAdminFilter('${tabName}', '${key}', this.value)">
         <option value="">${column.label}: all</option>
@@ -1636,21 +1691,24 @@ function setAdminFilter(tabName, key, value) {
   render();
 }
 
-// ---------- View ----------
-// Shows every field of one record
+// View: show every field of one record
 function viewRecord(tabName, id) {
   const table = ADMIN_TABLES[tabName];
-  const record = table?.data.find((r) => Number(r.id) === Number(id));
+  const record = table?.data.find(
+    (r) => Number(r.id) === Number(id)
+  );
 
   if (!record) {
     toast('Record not found.');
     return;
   }
 
-  const lines = Object.entries(record).map(([key, value]) => `
-    <b>${escapeHtml(key)}</b>
-    <span>${escapeHtml(value ?? '—')}</span>
-  `).join('');
+  const lines = Object.entries(record)
+    .map(([key, value]) => `
+      <b>${escapeHtml(key)}</b>
+      <span>${escapeHtml(value ?? '—')}</span>
+    `)
+    .join('');
 
   openModal(`
     <h3>Record #${id}</h3>
@@ -1661,7 +1719,6 @@ function viewRecord(tabName, id) {
   `);
 }
 
-// ---------- Update ----------
 // Dropdown choices for a field in the Update form (null = plain text box)
 function editOptionsFor(tabName, key) {
   if (key === 'action') return null;
@@ -1681,10 +1738,12 @@ function editOptionsFor(tabName, key) {
   return FIELD_OPTIONS[key] || null;
 }
 
-// Update form, built from the table's `editable` list
+// Update: form built from the table's `editable` list
 function openEditModal(tabName, id) {
   const table = ADMIN_TABLES[tabName];
-  const record = table.data.find((r) => Number(r.id) === Number(id));
+  const record = table.data.find(
+    (r) => Number(r.id) === Number(id)
+  );
 
   if (!record) {
     toast('Record not found.');
@@ -1693,13 +1752,10 @@ function openEditModal(tabName, id) {
 
   const fields = table.editable.map((key) => {
     const options = editOptionsFor(tabName, key);
-
     if (key === 'isPremium') {
       return selectField('Premium', `edit_${key}`, options, record.isPremium ? 'Premium' : 'Basic');
     }
-
     if (options) return selectField(key, `edit_${key}`, options, record[key]);
-
     return textField(key, `edit_${key}`, 'text', record[key]);
   }).join('');
 
@@ -1712,10 +1768,11 @@ function openEditModal(tabName, id) {
     </div>`);
 }
 
-// Reads the Update form for the active table and sends it to the backend
 async function saveEdit(tabName, id) {
   const table = ADMIN_TABLES[tabName];
-  const record = table?.data.find((row) => Number(row.id) === Number(id));
+  const record = table?.data.find(
+    (row) => Number(row.id) === Number(id)
+  );
 
   if (!record) {
     toast('Record not found.');
@@ -1736,7 +1793,7 @@ async function saveEdit(tabName, id) {
       name,
       accountStatus: valueOf('edit_accountStatus'),
       access: valueOf('edit_access'),
-      isPremium: valueOf('edit_isPremium') === 'Premium',
+      isPremium: valueOf('edit_isPremium') === 'Premium'
     };
   }
 
@@ -1747,7 +1804,7 @@ async function saveEdit(tabName, id) {
       sport: valueOf('edit_sport'),
       hobby: valueOf('edit_hobby'),
       family: valueOf('edit_family'),
-      goal: valueOf('edit_goal'),
+      goal: valueOf('edit_goal')
     };
   }
 
@@ -1759,7 +1816,11 @@ async function saveEdit(tabName, id) {
       return;
     }
 
-    data = { amount, status: valueOf('edit_status'), method: valueOf('edit_method') };
+    data = {
+      amount,
+      status: valueOf('edit_status'),
+      method: valueOf('edit_method')
+    };
   }
 
   if (tabName === 'tickets') {
@@ -1770,7 +1831,11 @@ async function saveEdit(tabName, id) {
       return;
     }
 
-    data = { status: valueOf('edit_status'), action: valueOf('edit_action').trim(), reason };
+    data = {
+      status: valueOf('edit_status'),
+      action: valueOf('edit_action').trim(),
+      reason
+    };
   }
 
   try {
@@ -1786,8 +1851,7 @@ async function saveEdit(tabName, id) {
   }
 }
 
-// ---------- Delete ----------
-// Asks first, then removes the record on the backend and reloads the tables
+// Delete: asks first, then removes the record from its array
 function confirmDelete(tabName, id) {
   openModal(`
     <h3>Delete record #${id}?</h3>
@@ -1817,13 +1881,10 @@ async function deleteRecord(tabName, id) {
   }
 }
 
+// ============================================================
+// REPORTS
+// ============================================================
 
-// ============================================================================
-// 10. REPORTS (admin only)
-// ============================================================================
-
-// ---------- Reports page ----------
-// Nothing is shown until "Generate Report" is confirmed for the active tab
 function renderReports() {
   const reportTabs = [
     ['monthly', 'Monthly Premium Subscriptions'],
@@ -1831,7 +1892,8 @@ function renderReports() {
   ];
 
   const tabButtons = reportTabs.map(([key, title]) => `
-    <button class="${state.reportTab === key ? 'on' : ''}" onclick="state.reportTab = '${key}'; render()">
+    <button class="${state.reportTab === key ? 'on' : ''}"
+            onclick="state.reportTab = '${key}'; render()">
       ${title}
     </button>
   `).join('');
@@ -1839,7 +1901,9 @@ function renderReports() {
   const hasGenerated = state.reportGenerated[state.reportTab];
 
   const content = hasGenerated
-    ? (state.reportTab === 'monthly' ? renderMonthlyReport() : renderIncidentsReport())
+    ? (state.reportTab === 'monthly'
+        ? renderMonthlyReport()
+        : renderIncidentsReport())
     : `
       <div class="empty">
         <div class="big">📊</div>
@@ -1858,8 +1922,6 @@ function renderReports() {
   `;
 }
 
-// ---------- Report filters ----------
-// Step 1: ask for the filters of the active report
 function generateReport() {
   if (state.reportTab === 'monthly') {
     openModal(`
@@ -1890,9 +1952,9 @@ function generateReport() {
       </label>
 
       <div class="g2">
-        ${selectField('Year', 'selectedYear', ['All', ...new Set(tickets.map((t) => t.resolvedDate?.slice(0, 4)).filter(Boolean))], state.incidentFilter.year || 'All')}
-        ${selectField('Month', 'selectedMonth', ['All', ...Array.from({ length: 12 }, (_, i) => i + 1)], state.incidentFilter.month || 'All')}
-        ${selectField('Day', 'selectedDay', ['All', ...Array.from({ length: 31 }, (_, i) => i + 1)], state.incidentFilter.day || 'All')}
+        ${selectField('Year','selectedYear',['All',...new Set(tickets.map((t) => t.resolvedDate?.slice(0, 4)).filter(Boolean))],state.incidentFilter.year || 'All')}
+        ${selectField('Month', 'selectedMonth', ['All', ...Array.from({length: 12}, (_, i) => i + 1)], state.incidentFilter.month || 'All')}
+        ${selectField('Day', 'selectedDay', ['All', ...Array.from({length: 31}, (_, i) => i + 1)], state.incidentFilter.day || 'All')}
       </div>
 
       <div class="acts">
@@ -1903,7 +1965,6 @@ function generateReport() {
   }
 }
 
-// Step 2: save the chosen filters and mark the report as generated
 function confirmGenerateReport() {
   if (state.reportTab === 'monthly') {
     const month = valueOf('selectedReportMonth');
@@ -1926,7 +1987,7 @@ function confirmGenerateReport() {
       userId,
       year: valueOf('selectedYear') === 'All' ? '' : valueOf('selectedYear'),
       month: valueOf('selectedMonth') === 'All' ? '' : valueOf('selectedMonth'),
-      day: valueOf('selectedDay') === 'All' ? '' : valueOf('selectedDay'),
+      day: valueOf('selectedDay') === 'All' ? '' : valueOf('selectedDay')
     };
   }
 
@@ -1936,16 +1997,22 @@ function confirmGenerateReport() {
   render();
 }
 
-// ---------- Report: monthly premium subscriptions ----------
-// Paid premium payments whose date falls in the chosen month, with a total
+// REPORT: paid premium subscriptions for a chosen month
 function renderMonthlyReport() {
   const paid = payments.filter((payment) => {
     const date = String(payment.date || '').slice(0, 10);
 
-    return payment.purpose === 'Premium' && payment.status === 'Paid' && date.startsWith(state.reportMonth);
+    return (
+      payment.purpose === 'Premium' &&
+      payment.status === 'Paid' &&
+      date.startsWith(state.reportMonth)
+    );
   });
 
-  const total = paid.reduce((sum, payment) => sum + Number(payment.amount || 0), 0);
+  const total = paid.reduce(
+    (sum, payment) => sum + Number(payment.amount || 0),
+    0
+  );
 
   const rows = paid.map((payment, index) => `
     <tr style="--i:${index}">
@@ -1958,8 +2025,12 @@ function renderMonthlyReport() {
 
   return `
     <div class="fil">
-      <input type="month" value="${escapeHtml(state.reportMonth)}" onchange="state.reportMonth = this.value; render()">
-      <span class="mut" style="align-self:center">Paid premium subscriptions</span>
+      <input type="month"
+        value="${escapeHtml(state.reportMonth)}"
+        onchange="state.reportMonth = this.value; render()">
+      <span class="mut" style="align-self:center">
+        Paid premium subscriptions
+      </span>
     </div>
 
     <div class="tw">
@@ -1985,8 +2056,7 @@ function renderMonthlyReport() {
   `;
 }
 
-// ---------- Report: profile incidents ----------
-// Resolved tickets against one user, filtered by day/month/year, ordered by category
+// REPORT: ticket incidents, ordered by category, filtered by day/month/year
 function renderIncidentsReport() {
   const filter = state.incidentFilter;
 
@@ -1997,8 +2067,8 @@ function renderIncidentsReport() {
       const [year, month, day] = t.resolvedDate.split('-');
 
       return (!filter.year || year === String(filter.year))
-        && (!filter.month || month === String(filter.month).padStart(2, '0'))
-        && (!filter.day || day === String(filter.day).padStart(2, '0'));
+          && (!filter.month || month === String(filter.month).padStart(2, '0'))
+          && (!filter.day || day === String(filter.day).padStart(2, '0'));
     })
     .sort((a, b) => a.category.localeCompare(b.category) || a.id - b.id);
 
@@ -2023,13 +2093,10 @@ function renderIncidentsReport() {
     </div>`;
 }
 
+// ============================================================
+// START
+// ============================================================
 
-// ============================================================================
-// 11. START
-// ============================================================================
-
-// Restores an existing login (cookie session) before the first render,
-// loading admin data or user data depending on the role
 async function checkSession() {
   try {
     const result = await apiRequest('/me');
@@ -2046,7 +2113,12 @@ async function checkSession() {
 
       if (state.user.access !== 'Admin') {
         await loadInterests();
-        await Promise.all([loadInterests(), loadMatches(), loadTickets(), loadFinances()]);
+        await Promise.all([
+          loadInterests(),
+          loadMatches(),
+          loadTickets(),
+          loadFinances()
+        ]);
       }
     }
   } catch (error) {

@@ -1092,3 +1092,16 @@ tbody tr:hover {
     width: 56px;
   }
 }
+
+.tag.matching-characteristic {
+  background: #d9f5e5 !important;
+  color: #176b3a !important;
+  border: 1px solid #8ed5aa !important;
+  font-weight: 700;
+}
+
+[data-theme="dark"] .tag.matching-characteristic {
+  background: #194b32 !important;
+  color: #a8efc0 !important;
+  border: 1px solid #347c50 !important;
+}

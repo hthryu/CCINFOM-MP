@@ -16,8 +16,8 @@
 //    9. Matches                     (weighted compatibility search)
 //   10. Tickets                     (own tickets, report a user)
 //   11. Premium                     (simulated purchase)
-//   12. Admin                       (profiles, interests, finances, tickets)
-//   13. Leftover front-end code     (unused, see note in that section)
+//   12. Finances                    (view own finances)
+//   13. Admin                       (profiles, interests, finances, tickets)
 //   14. Server start
 //
 // Conventions:
@@ -40,6 +40,9 @@ import cors from '@fastify/cors';
 import bcrypt from 'bcrypt';
 import cookie from '@fastify/cookie';
 import session from '@fastify/session';
+import fastifyStatic from '@fastify/static';
+import path from 'path';
+import { fileURLToPath } from 'url';
 import { connection } from './db.js'; // import mysql connection
 
 dotenv.config();
@@ -181,9 +184,8 @@ fastify.get('/api/health', async () => {
 });
 
 fastify.get('/', async (request, reply) => {
-  return { message: 'Sulyap backend is running!' };
+    return reply.sendFile('index.html');
 });
-
 
 // ============================================================================
 // 6. AUTH
@@ -693,7 +695,7 @@ fastify.get('/api/matches', async (request, reply) => {
 
     const [currentUserRows] = await connection.execute(`
       SELECT p.user_id, p.birthyear, p.gender, p.access, p.account_status,
-             i.sexual_orientation, i.preferred_school, i.relationship_goals
+             i.sexual_orientation, i.preferred_school, i.relationship_goals, i.sport, i.hobby, i.family_preferences
       FROM profiles p
       INNER JOIN interests i ON p.user_id = i.user_id
       WHERE p.user_id = ?
@@ -817,17 +819,49 @@ fastify.get('/api/matches', async (request, reply) => {
     `, parameters);
 
     const matches = rows.map((row) => {
-      const points = Number(row.compatibilityPoints);
+        const points = Number(row.compatibilityPoints);
 
-      return {
-        ...row,
-        id: Number(row.id),
-        birthYear: Number(row.birthYear),
-        isPremium: Boolean(row.isPremium),
-        compatibilityPoints: points,
-        compatibilityScore: Number(((points / 9) * 100).toFixed(2)),
-        updatedDate: formatDateOnly(row.updatedDate),
-      };
+        // Store the characteristics that contributed to this candidate's score.
+        const matchedFields = [];
+
+        // Mutual preferred-school compatibility: 3 points
+        if (
+            row.prefSchool === currentUser.school &&
+            currentUser.preferred_school === row.school
+        ) {
+            matchedFields.push('preferred_school');
+        }
+
+        // Matching relationship goals: 3 points
+        if (row.goal === currentUser.relationship_goals) {
+            matchedFields.push('relationship_goals');
+        }
+
+        // Matching sport: 1 point
+        if (row.sport === currentUser.sport) {
+            matchedFields.push('sport');
+        }
+
+        // Matching hobby: 1 point
+        if (row.hobby === currentUser.hobby) {
+            matchedFields.push('hobby');
+        }
+
+        // Matching family preferences: 1 point
+        if (row.family === currentUser.family_preferences) {
+            matchedFields.push('family_preferences');
+        }
+
+        return {
+            ...row,
+            id: Number(row.id),
+            birthYear: Number(row.birthYear),
+            isPremium: Boolean(row.isPremium),
+            compatibilityPoints: points,
+            compatibilityScore: Number(((points / 9) * 100).toFixed(2)),
+            updatedDate: formatDateOnly(row.updatedDate),
+            matched_fields: matchedFields
+        };
     });
 
     return reply.send({ matches, reportingYear: year });
@@ -1055,9 +1089,80 @@ fastify.post('/api/premium/purchase', async (request, reply) => {
   }
 });
 
+// ============================================================================
+// 12. FINANCES
+// ============================================================================
+
+// GET CURRENT USER'S FINANCIAL RECORDS
+fastify.get('/api/finances', async (request, reply) => {
+  try {
+    const userId = request.session.userId;
+
+    if (!userId) {
+      return reply.code(401).send({ message: 'Please log in first.' });
+    }
+
+    const user = await getRegularUser(userId);
+
+    if (!user) {
+      return reply.code(403).send({ message: 'Access denied.' });
+    }
+
+    // Check adult eligibility.
+    const [users] = await connection.execute(`
+      SELECT birthyear
+      FROM profiles
+      WHERE user_id = ?
+    `, [userId]);
+
+    const currentYear = new Date().getFullYear();
+
+    if (
+      users.length === 0 ||
+      Number(users[0].birthyear) >= currentYear - 18
+    ) {
+      return reply.code(403).send({
+        message: 'This feature is only available to eligible adult accounts.'
+      });
+    }
+
+    const [rows] = await connection.execute(`
+      SELECT
+        payment_id AS id,
+        user_id AS userId,
+        amount,
+        payment_status AS status,
+        payment_method AS method,
+        date_paid AS date,
+        purpose
+      FROM finances
+      WHERE user_id = ?
+      ORDER BY date_paid DESC, payment_id DESC
+    `, [userId]);
+
+    const finances = rows.map((payment) => ({
+      ...payment,
+      id: Number(payment.id),
+      userId: Number(payment.userId),
+      amount: Number(payment.amount),
+      status: Boolean(payment.status),
+      purpose: Boolean(payment.purpose),
+    }));
+
+    return reply.send({ finances });
+
+  } catch (error) {
+    request.log.error(error);
+
+    return reply.code(500).send({
+      message: 'Unable to load your financial records.'
+    });
+  }
+});
+
 
 // ============================================================================
-// 12. ADMIN
+// 13. ADMIN
 // Every route here requires an active admin (getAdminUser).
 // ============================================================================
 
@@ -1621,41 +1726,6 @@ fastify.delete('/api/admin/tickets/:id', async (request, reply) => {
 
 
 // ============================================================================
-// 13. LEFTOVER FRONT-END CODE (unused)
-//
-// These two functions came from the browser file. They use `state`, `apiRequest`,
-// `replaceArray`, `payments`, `render` and `toast`, none of which exist on the
-// server, and nothing in this file calls them. They are kept unchanged here.
-// ============================================================================
-
-function normalizePayment(payment) {
-  const paid = payment.status === true || payment.status === 1 || payment.status === '1' || payment.status === 'Paid';
-  const premium = payment.purpose === true || payment.purpose === 1 || payment.purpose === '1' || payment.purpose === 'Premium';
-
-  return {
-    ...payment,
-    amount: Number(payment.amount) || 0,
-    status: paid ? 'Paid' : (payment.status || 'Pending'),
-    purpose: premium ? 'Premium' : (payment.purpose || 'Other'),
-  };
-}
-
-async function loadFinances() {
-  if (!state.user || state.user.access === 'Admin') return;
-
-  try {
-    const result = await apiRequest('/finances');
-    replaceArray(payments, (result.finances || []).map(normalizePayment));
-
-    if (state.page === 'finances') render();
-  } catch (error) {
-    console.error('Failed to load finances:', error);
-    toast(error.message || 'Unable to load payment records.');
-  }
-}
-
-
-// ============================================================================
 // 14. SERVER START
 // ============================================================================
 
@@ -1666,7 +1736,18 @@ const start = async () => {
 
     console.log('MySQL database connected successfully.');
 
-    await fastify.listen({ port: Number(appPort), host: '0.0.0.0' });
+    const __filename = fileURLToPath(import.meta.url);
+    const __dirname = path.dirname(__filename);
+
+    await fastify.register(fastifyStatic, {
+        root: path.join(__dirname, '../public'),
+        prefix: '/'
+    });
+
+    await fastify.listen({
+        port: 6767,
+        host: '0.0.0.0'
+    });
 
     console.log(`Sulyap backend running on port ${appPort}.`);
   } catch (err) {
