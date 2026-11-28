@@ -12,6 +12,10 @@ fastify.get('/api/profiles', async () => {
   return await sampleQuery('profiles', 'birthyear');
 });
 
+fastify.get('/', async (request, reply) => {
+  return { message: 'Sulyap backend is running!' };
+});
+
 const start = async () => {
   try {
     await connection.connect();
