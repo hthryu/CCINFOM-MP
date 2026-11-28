@@ -92,9 +92,9 @@ const payments = [
 ];
 
 const tickets = [
-  { id: nextId(), reporterId: 1001, reportedId: 1006, category: 'Harassment', reason: 'Sent unwanted messages after I unmatched.', status: 'Open', action: 'Pending', date: '2026-11-20', resolvedDate: null },
-  { id: nextId(), reporterId: 1004, reportedId: 1007, category: 'Fake Profile', reason: 'Photos look stolen from another account.', status: 'Resolved', action: 'Suspended', date: '2026-11-09', resolvedDate: '2026-11-09' },
-  { id: nextId(), reporterId: 1003, reportedId: 1005, category: 'Spam', reason: 'Keeps promoting an external page.', status: 'Resolved', action: 'Warning', date: '2026-10-30', resolvedDate: '2026-10-30' },
+  { id: nextId(), reporterId: 1001, reportedId: 1006, category: 'Abuse/Harrasment', reason: 'Sent unwanted messages after I unmatched.', status: 'Open', date: '2026-11-20 14:30:00', resolvedDate: null, action: null },
+  { id: nextId(), reporterId: 1004, reportedId: 1007, category: 'Inappropriate Name', reason: 'Photos look stolen from another account.', status: 'Resolved', date: '2026-11-09 10:15:00', resolvedDate: '2026-11-09 11:30:00', action: 'Account suspended due to a fake profile.' },
+  { id: nextId(), reporterId: 1003, reportedId: 1005, category: 'Other', reason: 'Keeps promoting an external page.', status: 'Resolved', date: '2026-10-30 09:00:00', resolvedDate: '2026-10-30 09:45:00', action: 'A warning was issued to the reported user.' }
 ];
 
 
@@ -1225,8 +1225,9 @@ function viewRecord(tabName, id) {
 
 // Dropdown choices for a field in the Update form (null = plain text box)
 function editOptionsFor(tabName, key) {
+  if (key === 'action') return null;
   if (key === 'status' && tabName === 'finances') return ['Paid', 'Pending', 'Failed', 'Refunded'];
-  if (key === 'status' && tabName === 'tickets') return ['Open', 'Resolved'];
+  if (key === 'status' && tabName === 'tickets') return ['Open', 'Pending', 'Resolved'];
   if (key === 'isPremium') return ['Premium', 'Basic'];
   return FIELD_OPTIONS[key] || null;
 }

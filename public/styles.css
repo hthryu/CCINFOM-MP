@@ -84,8 +84,8 @@ button,input,select,textarea {
 
 /* Wider admin layout that uses the space normally reserved for the right sidebar. */
 .app.admin {
-  grid-template-columns:250px minmax(0,1420px);
   height:auto;
+  grid-template-columns:250px minmax(0,1420px);
 }
 
 .app.admin .main {
