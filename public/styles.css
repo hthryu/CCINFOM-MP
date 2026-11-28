@@ -79,8 +79,40 @@ button,input,select,textarea {
   grid-template-columns:250px minmax(0,800px) 320px;
   justify-content:center;
   min-height:100vh;
+  height:auto;
 }
 
+/* Wider admin layout that uses the space normally reserved for the right sidebar. */
+.app.admin {
+  grid-template-columns:250px minmax(0,1420px);
+  height:auto;
+}
+
+.app.admin .main {
+  min-height:100vh;
+  border-right:none;
+  width:100%;
+}
+
+/* Tablet and compact desktop layout. */
+@media (max-width:1050px) {
+  .app,
+  .app.admin {
+    grid-template-columns:76px minmax(0,1fr);
+  }
+  .right {
+    display:none;
+  }
+  .nav span,.logo span,.chip-me div:last-child {
+    display:none;
+  }
+  .nav {
+    justify-content:center;
+  }
+  .chip-me {
+    justify-content:center;
+  }
+}
 /* Left navigation panel; remains visible while the page scrolls. */
 .side {
   position:sticky;
@@ -452,7 +484,7 @@ button,input,select,textarea {
   height:8px;
   border-radius:9px;
   background:var(--s2);
-  overflow:hidden;
+  overflow:visible;
   margin-top:6px;
   max-width:220px;
 }
@@ -873,25 +905,6 @@ tbody tr:hover {
   to {
     transform:translateY(-120vh) rotate(60deg);
     opacity:0;
-  }
-}
-
-/* Tablet and compact desktop layout: reduce navigation width and hide right sidebar. */
-@media (max-width:1050px) {
-  .app {
-    grid-template-columns:76px minmax(0,800px);
-  }
-  .right {
-    display:none;
-  }
-  .nav span,.logo span,.chip-me div:last-child {
-    display:none;
-  }
-  .nav {
-    justify-content:center;
-  }
-  .chip-me {
-    justify-content:center;
   }
 }
 

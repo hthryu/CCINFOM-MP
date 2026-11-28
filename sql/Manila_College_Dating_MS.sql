@@ -31,7 +31,7 @@ INSERT INTO profiles(user_id, display_name, email, password_hash, birthyear, gen
 (10000008, 'kai', 'kai@gmail.com', '5e340138c6b363d8368c30b169fcab36', 2001, 'Non-binary', 'NU', 'Banned', FALSE, FALSE),
 (10000009, 'gab', 'gab@gmail.com', '030f54291aabd4b06dd68c5599aac0f8', 1997, 'Male', 'PLM', 'Inactive', FALSE, FALSE),
 (10000010, 'julia', 'lia@gmail.com', '9f404b72313e73fb951b9f58e78e1935', 2004, 'Female', 'UE', 'Active', TRUE, FALSE),
-(10000011, 'admin', 'admin@gmail.com', 'admin123', 2000, 'Non-binary', 'OTHERS', 'Active', FALSE, TRUE);
+(10000011, 'admin', 'admin@gmail.com', 'admin123', 2000, 'Non-binary', 'OTHERS', 'Active', NULL, TRUE);
 
 -- Table 2: interests
 CREATE TABLE interests(

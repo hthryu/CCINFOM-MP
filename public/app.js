@@ -92,9 +92,9 @@ const payments = [
 ];
 
 const tickets = [
-  { id: nextId(), reporterId: 1001, reportedId: 1006, category: 'Harassment', reason: 'Sent unwanted messages after I unmatched.', status: 'Open', action: 'Pending', date: '2026-11-20' },
-  { id: nextId(), reporterId: 1004, reportedId: 1007, category: 'Fake Profile', reason: 'Photos look stolen from another account.', status: 'Resolved', action: 'Suspended', date: '2026-11-09' },
-  { id: nextId(), reporterId: 1003, reportedId: 1005, category: 'Spam', reason: 'Keeps promoting an external page.', status: 'Resolved', action: 'Warning', date: '2026-10-30' },
+  { id: nextId(), reporterId: 1001, reportedId: 1006, category: 'Harassment', reason: 'Sent unwanted messages after I unmatched.', status: 'Open', action: 'Pending', date: '2026-11-20', resolvedDate: null },
+  { id: nextId(), reporterId: 1004, reportedId: 1007, category: 'Fake Profile', reason: 'Photos look stolen from another account.', status: 'Resolved', action: 'Suspended', date: '2026-11-09', resolvedDate: '2026-11-09' },
+  { id: nextId(), reporterId: 1003, reportedId: 1005, category: 'Spam', reason: 'Keeps promoting an external page.', status: 'Resolved', action: 'Warning', date: '2026-10-30', resolvedDate: '2026-10-30' },
 ];
 
 
@@ -116,7 +116,7 @@ const state = {
   reportGenerated: {},
   adminFilters: {},        // { tabName: { column: value } }
   reportMonth: '2026-11',
-  incidentFilter: { year: '', month: '', day: '' },
+  incidentFilter: { userId: '', year: '', month: '', day: '' },
 };
 
 
@@ -367,7 +367,7 @@ function render() {
   const planLabel = isAdmin ? 'Admin' : (me.isPremium ? 'Premium' : 'Basic');
 
   $('#root').innerHTML = `
-    <div class="app">
+    <div class="app ${state.user?.access === 'Admin' ? 'admin' : ''}">
       <aside class="side">
         ${LOGO_HTML}
         ${navButtons}
@@ -852,7 +852,7 @@ function submitReport(reportedId) {
     status: 'Open',
     action: 'Pending',
     date: TODAY,
-    resolvedDate: null
+    resolvedDate: null,
   });
 
   closeModal();
@@ -1052,54 +1052,65 @@ const ADMIN_TABLES = {
     data: users,
     columns: [
       { key: 'id', label: 'User ID' },
-      { key: 'name', label: 'Display name' },
-      { key: 'accountStatus', label: 'Status', badge: true },
-      { key: 'isPremium', label: 'Premium', badge: true, format: (r) => (r.isPremium ? 'Premium' : 'Basic') },
+      { key: 'name', label: 'Username' },
+      { key: 'email', label: 'Email' },
+      { key: 'birthYear', label: 'Birthyear' },
+      { key: 'gender', label: 'Gender' },
+      { key: 'school', label: 'School' },
+      { key: 'accountStatus', label: 'Account Status', badge: true },
+      { key: 'isPremium', label: 'Premium Status', format: (r) => r.isPremium ? 'Lifetime' : 'Not subscribed' },
       { key: 'access', label: 'Access' },
     ],
     filters: ['accountStatus', 'isPremium', 'access'],
     editable: ['name', 'accountStatus', 'access', 'isPremium'],
   },
+
   interests: {
     title: 'Interests',
-    data: users,
+    data: users.filter((u) => u.access !== 'Admin'),
     columns: [
       { key: 'id', label: 'User ID' },
-      { key: 'name', label: 'Display name' },
-      { key: 'orientation', label: 'Orientation' },
-      { key: 'prefSchool', label: 'Preferred school' },
-      { key: 'sport', label: 'Sport' },
-      { key: 'hobby', label: 'Hobby' },
-      { key: 'family', label: 'Family' },
-      { key: 'goal', label: 'Goal' },
+      { key: 'orientation', label: 'Sexual Orientation' },
+      { key: 'prefSchool', label: 'Preferred School' },
+      { key: 'sport', label: 'Main Sport' },
+      { key: 'hobby', label: 'Main Hobby' },
+      { key: 'family', label: 'Family Preferences' },
+      { key: 'goal', label: 'Relationship Goals' },
+      { key: 'updatedDate', label: 'Date Updated' },
     ],
-    filters: ['orientation', 'prefSchool', 'goal'],
+    filters: ['prefSchool', 'orientation', 'goal'],
     editable: ['orientation', 'prefSchool', 'sport', 'hobby', 'family', 'goal'],
   },
+
   finances: {
     title: 'Finances',
     data: payments,
     columns: [
+      { key: 'userId', label: 'User ID' },
       { key: 'id', label: 'Payment ID' },
-      { key: 'userId', label: 'User', format: (r) => `#${r.userId} ${nameOf(r.userId)}` },
-      { key: 'amount', label: 'Amount', format: (r) => `₱${r.amount}` },
-      { key: 'method', label: 'Method' },
-      { key: 'status', label: 'Status', badge: true },
+      { key: 'amount', label: 'Transaction Amount', format: (r) => `₱${r.amount}` },
+      { key: 'status', label: 'Payment Status', badge: true },
+      { key: 'method', label: 'Payment Method' },
+      { key: 'date', label: 'Date Paid' },
       { key: 'purpose', label: 'Purpose' },
     ],
     filters: ['status', 'method', 'purpose'],
     editable: ['status', 'method', 'amount'],
   },
+
   tickets: {
     title: 'Tickets',
     data: tickets,
     columns: [
+      { key: 'reporterId', label: 'Reporter ID' },
+      { key: 'reportedId', label: 'Reported ID' },
       { key: 'id', label: 'Ticket ID' },
-      { key: 'reporterId', label: 'Reporter', format: (r) => nameOf(r.reporterId) },
-      { key: 'reportedId', label: 'Reported', format: (r) => nameOf(r.reportedId) },
       { key: 'category', label: 'Category' },
+      { key: 'reason', label: 'Reason' },
       { key: 'status', label: 'Status', badge: true },
-      { key: 'action', label: 'Action taken', badge: true },
+      { key: 'date', label: 'Date Issued' },
+      { key: 'resolvedDate', label: 'Date Resolved', format: (r) => r.resolvedDate || '—' },
+      { key: 'action', label: 'Action Taken', badge: true },
     ],
     filters: ['status', 'category', 'action'],
     editable: ['status', 'action', 'reason'],
@@ -1246,6 +1257,7 @@ function openEditModal(tabName, id) {
 function saveEdit(tabName, id) {
   const table = ADMIN_TABLES[tabName];
   const record = table.data.find((r) => r.id === id);
+  const previousStatus = record.status;
 
   table.editable.forEach((key) => {
     const value = valueOf(`edit_${key}`);
@@ -1254,8 +1266,16 @@ function saveEdit(tabName, id) {
     else record[key] = value;
   });
 
-  if (tabName === 'profiles' || tabName === 'interests') {
+  if (tabName === 'interests') {
     record.updatedDate = new Date().toISOString().slice(0, 10);
+  }
+
+  if (tabName === 'tickets') {
+    if (record.status === 'Resolved' && previousStatus !== 'Resolved') {
+      record.resolvedDate = TODAY;
+    } else if (record.status !== 'Resolved') {
+      record.resolvedDate = null;
+    }
   }
 
   closeModal();
@@ -1289,8 +1309,8 @@ function deleteRecord(tabName, id) {
 
 function renderReports() {
   const reportTabs = [
-    ['monthly', 'Monthly Premium'],
-    ['incidents', 'Incidents'],
+    ['monthly', 'Monthly Premium Subscriptions'],
+    ['incidents', 'Profile Incidents'],
   ];
 
   const tabButtons = reportTabs.map(([key, title]) => `
@@ -1329,35 +1349,39 @@ function generateReport() {
     openModal(`
       <h3>Generate Monthly Premium Report</h3>
       <p class="mut">Select the month and year based on the payment date.</p>
-
       <label class="f">
         <span>Reporting Month</span>
         <input type="month" id="selectedReportMonth" value="${state.reportMonth}">
       </label>
-
       <div class="acts">
         <button class="ghost" onclick="closeModal()">Cancel</button>
-        <button class="cta" onclick="confirmGenerateReport()">Generate Report</button>
+        <button class="cta" onclick="confirmGenerateReport()">Apply Filters</button>
       </div>
     `);
   } else {
+    const userIds = [...new Set(tickets.map((t) => t.reportedId))].sort((a, b) => a - b);
+
     openModal(`
       <h3>Generate Profile Incident Report</h3>
-      <p class="mut">Select the reporting period based on the ticket resolution date.</p>
+      <p class="mut">Select the reported user and reporting period based on the ticket resolution date.</p>
+
+      <label class="f">
+        <span>Reported ID</span>
+        <select id="selectedUserId">
+          <option value="">Select User ID</option>
+          ${userIds.map((id) => `<option value="${id}" ${String(state.incidentFilter.userId) === String(id) ? 'selected' : ''}>${id}</option>`).join('')}
+        </select>
+      </label>
 
       <div class="g2">
         ${selectField('Year', 'selectedYear', ['All', 2025, 2026], state.incidentFilter.year || 'All')}
-        ${selectField('Month', 'selectedMonth',
-          ['All', ...Array.from({length: 12}, (_, i) => i + 1)],
-          state.incidentFilter.month || 'All')}
-        ${selectField('Day', 'selectedDay',
-          ['All', ...Array.from({length: 31}, (_, i) => i + 1)],
-          state.incidentFilter.day || 'All')}
+        ${selectField('Month', 'selectedMonth', ['All', ...Array.from({length: 12}, (_, i) => i + 1)], state.incidentFilter.month || 'All')}
+        ${selectField('Day', 'selectedDay', ['All', ...Array.from({length: 31}, (_, i) => i + 1)], state.incidentFilter.day || 'All')}
       </div>
 
       <div class="acts">
         <button class="ghost" onclick="closeModal()">Cancel</button>
-        <button class="cta" onclick="confirmGenerateReport()">Generate Report</button>
+        <button class="cta" onclick="confirmGenerateReport()">Apply Filters</button>
       </div>
     `);
   }
@@ -1374,7 +1398,15 @@ function confirmGenerateReport() {
 
     state.reportMonth = month;
   } else {
+    const userId = valueOf('selectedUserId');
+
+    if (!userId) {
+      toast('Please select a user ID');
+      return;
+    }
+
     state.incidentFilter = {
+      userId,
       year: valueOf('selectedYear') === 'All' ? '' : valueOf('selectedYear'),
       month: valueOf('selectedMonth') === 'All' ? '' : valueOf('selectedMonth'),
       day: valueOf('selectedDay') === 'All' ? '' : valueOf('selectedDay')
@@ -1419,50 +1451,36 @@ function renderMonthlyReport() {
 // REPORT: ticket incidents, ordered by category, filtered by day/month/year
 function renderIncidentsReport() {
   const filter = state.incidentFilter;
-  const range = (count, start) => Array.from({ length: count }, (_, i) => i + start);
 
   const matching = tickets
     .filter((t) => {
-      if (t.status !== 'Resolved' || !t.resolvedDate) return false;
+      if (t.status !== 'Resolved' || !t.resolvedDate || String(t.reportedId) !== String(filter.userId)) return false;
 
-      const year = t.resolvedDate.slice(0, 4);
-      const month = Number(t.resolvedDate.slice(5, 7));
-      const day = Number(t.resolvedDate.slice(8));
+      const [year, month, day] = t.resolvedDate.split('-');
+
       return (!filter.year || year === String(filter.year))
-          && (!filter.month || month === Number(filter.month))
-          && (!filter.day || day === Number(filter.day));
+          && (!filter.month || month === String(filter.month).padStart(2, '0'))
+          && (!filter.day || day === String(filter.day).padStart(2, '0'));
     })
-    .sort((a, b) => a.category.localeCompare(b.category));
-
-  const dropdown = (key, values, label) => {
-    const options = values
-      .map((v) => `<option ${String(filter[key]) === String(v) ? 'selected' : ''}>${v}</option>`)
-      .join('');
-    return `
-      <select onchange="state.incidentFilter.${key} = this.value; render()">
-        <option value="">${label}</option>
-        ${options}
-      </select>`;
-  };
+    .sort((a, b) => a.category.localeCompare(b.category) || a.id - b.id);
 
   const rows = matching.map((t, index) => `
     <tr style="--i:${index}">
       <td>${t.id}</td>
-      <td>${t.category}</td>
+      <td>${escapeHtml(t.category)}</td>
+      <td>${t.reportedId}</td>
       <td style="white-space:normal;min-width:200px">${escapeHtml(t.reason)}</td>
-      <td><span class="badge ${statusClass(t.action)}">${t.action}</span></td>
+      <td><span class="badge ${statusClass(t.action)}">${escapeHtml(t.action)}</span></td>
+      <td>${t.resolvedDate}</td>
     </tr>`).join('');
 
   return `
-    <div class="fil">
-      ${dropdown('year', [2025, 2026], 'Year')}
-      ${dropdown('month', range(12, 1), 'Month')}
-      ${dropdown('day', range(31, 1), 'Day')}
-    </div>
     <div class="tw">
       <table>
-        <thead><tr><th>Ticket ID</th><th>Category</th><th>Reason</th><th>Action taken</th></tr></thead>
-        <tbody>${rows || '<tr><td colspan="4" class="mut">No incidents for this date.</td></tr>'}</tbody>
+        <thead>
+          <tr><th>Ticket ID</th><th>Category</th><th>Reported ID</th><th>Reason</th><th>Action Taken</th><th>Date Resolved</th></tr>
+        </thead>
+        <tbody>${rows || '<tr><td colspan="6" class="mut">No resolved incidents found for this user and reporting period.</td></tr>'}</tbody>
       </table>
     </div>`;
 }
