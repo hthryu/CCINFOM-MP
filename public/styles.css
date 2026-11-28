@@ -1105,3 +1105,36 @@ tbody tr:hover {
   color: #a8efc0 !important;
   border: 1px solid #347c50 !important;
 }
+
+.password-wrapper {
+  position: relative;
+  width: 100%;
+  display: flex;
+  align-items: center;
+}
+
+.password-wrapper input {
+  width: 100%;
+  padding-right: 48px;
+}
+
+.password-toggle {
+  position: absolute;
+  right: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  padding: 5px;
+  font-size: 17px;
+  color: var(--muted, #888);
+}
+
+.password-toggle:hover {
+  color: var(--pk);
+}
+
+.password-toggle.visible {
+  color: var(--pk);
+}

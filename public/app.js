@@ -94,6 +94,27 @@ async function apiRequest(endpoint, method = 'GET', data = null) {
   return result;
 }
 
+// for password visibility icons
+const eyeIcon = `
+  <svg viewBox="0 0 24 24" width="20" height="20"
+       fill="none" stroke="currentColor" stroke-width="2"
+       stroke-linecap="round" stroke-linejoin="round">
+    <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/>
+    <circle cx="12" cy="12" r="3"/>
+  </svg>
+`;
+
+const eyeOffIcon = `
+  <svg viewBox="0 0 24 24" width="20" height="20"
+       fill="none" stroke="currentColor" stroke-width="2"
+       stroke-linecap="round" stroke-linejoin="round">
+    <path d="M3 3l18 18"/>
+    <path d="M10.6 10.6a2 2 0 0 0 2.8 2.8"/>
+    <path d="M9.9 5.2A10.8 10.8 0 0 1 12 5c6.4 0 10 7 10 7a15.5 15.5 0 0 1-4 4.8"/>
+    <path d="M6.2 6.2C3.5 8 2 12 2 12s3.6 7 10 7c1.5 0 2.8-.4 4-1"/>
+  </svg>
+`;
+
 // ============================================================
 // 2. APP STATE
 // ============================================================
@@ -256,6 +277,30 @@ function closeModal() {
 
 // Form inputs
 function textField(label, id, type = 'text', value = '') {
+  if (type === 'password') {
+    return `
+      <label class="f">
+        <span>${label}</span>
+        <div class="password-wrapper">
+          <input
+            id="${id}"
+            type="password"
+            value="${escapeHtml(value)}"
+            autocomplete="current-password"
+          >
+          <button
+            type="button"
+            class="password-toggle"
+            onclick="togglePasswordVisibility('${id}', this)"
+            aria-label="Show password"
+            title="Show password"
+          >
+            ${eyeOffIcon}
+          </button>
+        </div>
+      </label>`;
+  }
+
   return `
     <label class="f">
       <span>${label}</span>
@@ -403,6 +448,28 @@ function launchConfetti() {
     document.body.appendChild(piece);
     setTimeout(() => piece.remove(), 3200);
   }
+}
+
+function togglePasswordVisibility(inputId, button) {
+  const input = document.getElementById(inputId);
+
+  if (!input) return;
+
+  const showPassword = input.type === 'password';
+
+  input.type = showPassword ? 'text' : 'password';
+
+  button.innerHTML = showPassword ? eyeIcon : eyeOffIcon;
+  button.setAttribute(
+    'aria-label',
+    showPassword ? 'Hide password' : 'Show password'
+  );
+  button.setAttribute(
+    'title',
+    showPassword ? 'Hide password' : 'Show password'
+  );
+
+  button.classList.toggle('visible', showPassword);
 }
 
 
@@ -846,6 +913,50 @@ async function loadProfile() {
   }
 }
 
+function openEditProfileModal() {
+  if (!state.user) {
+    toast('Please log in first.');
+    return;
+  }
+
+  const me = state.user;
+
+  const genderOptions = [
+    ...new Set(['Male', 'Female', 'Non-binary', me.gender].filter(Boolean))
+  ];
+
+  const schoolOptions = [
+    ...new Set([...SCHOOLS, me.school].filter(Boolean))
+  ];
+
+  openModal(`
+    <h3>Edit profile</h3>
+
+    ${textField('Display name', 'editName', 'text', me.name)}
+
+    ${selectField(
+      'Gender',
+      'editGender',
+      genderOptions,
+      me.gender
+    )}
+
+    ${selectField(
+      'School',
+      'editSchool',
+      schoolOptions,
+      me.school
+    )}
+
+    <div class="acts">
+      <button class="ghost" onclick="closeModal()">Cancel</button>
+      <button class="cta" onclick="saveProfileChanges()">
+        Save changes
+      </button>
+    </div>
+  `);
+}
+
 async function saveProfileChanges() {
   const name = valueOf('editName').trim();
   const gender = valueOf('editGender');
@@ -1100,24 +1211,6 @@ function renderMatches() {
     </div>
     ${rows || '<div class="empty">No matches for this year.</div>'}
     ${upsell}`;
-}
-
-function openProfileModal(userId) {
-  const user =
-    availableMatches.find((u) => Number(u.id) === Number(userId)) ||
-    users.find((u) => Number(u.id) === Number(userId));
-
-  if (!user) {
-    toast('Unable to find this profile.');
-    return;
-  }
-
-  openModal(`
-    ${renderProfileCard(user, false, user.matched_fields || [])}
-    <div class="acts" style="padding:0 18px 18px">
-      <button class="ghost" onclick="closeModal()">Close</button>
-    </div>
-  `, 'wide');
 }
 
 function openReportModal(userId) {
