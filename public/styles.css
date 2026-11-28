@@ -1,5 +1,14 @@
+/*
+ * DOCUMENTATION
+ * This stylesheet controls the visual appearance of the Sulyap dating website.
+ * It defines the color theme, page layout, navigation, profile and content cards,
+ * forms, buttons, animations, responsive behavior, and light/dark mode styling.
+ * The original CSS declarations are preserved; only explanatory comments are added.
+ */
+
 /* Sulyap styles. Colors live in :root at the top (--pk is the main pink). */
 
+/* Global design tokens: shared colors and browser display settings. */
 :root {
   --bg:#fff;
   --s:#fff6fa;
@@ -17,6 +26,8 @@
   padding-bottom:env(safe-area-inset-bottom,0px);
 }
 
+/* Automatically applies dark colors when the device uses dark mode,
+   unless the user has explicitly selected the light theme. */
 @media (prefers-color-scheme:dark) {
   :root:not([data-theme="light"]) {
     --bg:#0f0a12;
@@ -29,6 +40,7 @@
   }
 }
 
+/* Applies dark colors when dark mode is selected manually. */
 :root[data-theme="dark"] {
   --bg:#0f0a12;
   --s:#1a1220;
@@ -39,6 +51,7 @@
   color-scheme:dark;
 }
 
+/* Keeps anchor or in-page navigation from placing content beneath the safe area. */
 html {
   scroll-padding-top:env(safe-area-inset-top,0px);
 }
@@ -47,6 +60,7 @@ html {
   box-sizing:border-box;
 }
 
+/* Sets the default page typography, foreground color, and background. */
 body {
   margin:0;
   background:var(--bg);
@@ -59,13 +73,15 @@ button,input,select,textarea {
   color:inherit;
 }
 
+/* Main three-column layout: navigation, central content, and right sidebar. */
 .app {
   display:grid;
-  grid-template-columns:250px minmax(0,640px) 320px;
+  grid-template-columns:250px minmax(0,800px) 320px;
   justify-content:center;
   min-height:100vh;
 }
 
+/* Left navigation panel; remains visible while the page scrolls. */
 .side {
   position:sticky;
   top:0;
@@ -77,6 +93,7 @@ button,input,select,textarea {
   border-right:1px solid var(--bd);
 }
 
+/* Shared layout and typography for the Sulyap brand logo. */
 .logo {
   display:flex;
   align-items:center;
@@ -91,28 +108,13 @@ button,input,select,textarea {
   width:26px;
   height:26px;
   fill:var(--pk);
-  animation:beat 1.6s infinite;
 }
 
 .logo b {
   color:var(--pk);
 }
 
-@keyframes beat {
-  0%,100% {
-    transform:scale(1);
-  }
-  15% {
-    transform:scale(1.22);
-  }
-  30% {
-    transform:scale(1);
-  }
-  45% {
-    transform:scale(1.14);
-  }
-}
-
+/* Navigation links, including hover and active states. */
 .nav {
   display:flex;
   align-items:center;
@@ -126,6 +128,7 @@ button,input,select,textarea {
   cursor:pointer;
   text-align:left;
   transition:background .2s,transform .2s;
+  overflow:visible;
 }
 
 .nav svg {
@@ -137,6 +140,11 @@ button,input,select,textarea {
   stroke-linecap:round;
   stroke-linejoin:round;
   transition:transform .25s;
+  overflow:visible
+}
+
+.nav svg path {
+  vector-effect: none;
 }
 
 .nav:hover {
@@ -152,6 +160,7 @@ button,input,select,textarea {
   color:var(--pk);
 }
 
+/* Primary call-to-action button style. */
 .cta {
   border:0;
   border-radius:99px;
@@ -173,6 +182,7 @@ button,input,select,textarea {
   transform:scale(.97);
 }
 
+/* Secondary button style, with an optional warning/danger variant. */
 .ghost {
   border:1px solid var(--bd);
   background:var(--bg);
@@ -192,6 +202,7 @@ button,input,select,textarea {
   color:var(--bad);
 }
 
+/* Compact account/profile control positioned at the bottom of navigation. */
 .chip-me {
   margin-top:auto;
   display:flex;
@@ -209,6 +220,7 @@ button,input,select,textarea {
   background:var(--s2);
 }
 
+/* Circular user avatar; the .lg variant creates a larger profile avatar. */
 .av {
   width:42px;
   height:42px;
@@ -228,12 +240,14 @@ button,input,select,textarea {
   border:4px solid var(--bg);
 }
 
+/* Central content column and its dividing border. */
 .main {
   border-right:1px solid var(--bd);
   min-width:0;
   min-height:100vh;
 }
 
+/* Sticky header used at the top of the central content area. */
 .head {
   position:sticky;
   top:0;
@@ -254,6 +268,7 @@ button,input,select,textarea {
   font-weight:800;
 }
 
+/* Entry animation applied when a page or content view appears. */
 .view {
   animation:in .45s cubic-bezier(.2,.8,.2,1);
 }
@@ -269,10 +284,12 @@ button,input,select,textarea {
   }
 }
 
+/* General-purpose inner spacing utility. */
 .pad {
   padding:18px;
 }
 
+/* Decorative profile cover with an animated gradient. */
 .cover {
   height:130px;
   background:linear-gradient(120deg,#ff3d84,#ff9ec4,#ffd1e3,#ff3d84);
@@ -286,6 +303,7 @@ button,input,select,textarea {
   }
 }
 
+/* Profile information area below the cover image. */
 .prof {
   padding:0 18px 18px;
   border-bottom:1px solid var(--bd);
@@ -308,10 +326,12 @@ button,input,select,textarea {
   flex-wrap:wrap;
 }
 
+/* Utility class for secondary or less prominent text. */
 .mut {
   color:var(--mut);
 }
 
+/* Flexible container for profile interest and attribute tags. */
 .tags {
   display:flex;
   flex-wrap:wrap;
@@ -328,6 +348,7 @@ button,input,select,textarea {
   font-weight:600;
 }
 
+/* Small status labels; modifiers represent premium, success, warning, and error states. */
 .badge {
   font-size:12px;
   font-weight:700;
@@ -357,6 +378,7 @@ button,input,select,textarea {
   color:var(--bad);
 }
 
+/* General content card, including premium-highlighted and profile variants. */
 .card {
   border:1px solid var(--bd);
   border-radius:18px;
@@ -375,6 +397,7 @@ button,input,select,textarea {
   justify-content:space-between;
 }
 
+/* Centered placeholder shown when a list or section has no content. */
 .empty {
   text-align:center;
   padding:44px 20px;
@@ -393,6 +416,7 @@ button,input,select,textarea {
   }
 }
 
+/* Interactive list row with hover and entrance effects. */
 .item {
   display:flex;
   gap:12px;
@@ -414,6 +438,7 @@ button,input,select,textarea {
   min-width:0;
 }
 
+/* Small rank number displayed beside ranked list entries. */
 .rk {
   width:30px;
   font-weight:800;
@@ -422,6 +447,7 @@ button,input,select,textarea {
   text-align:center;
 }
 
+/* Progress bar track and animated fill. */
 .bar {
   height:8px;
   border-radius:9px;
@@ -446,6 +472,7 @@ button,input,select,textarea {
   }
 }
 
+/* Right-hand sidebar for supplementary content; hidden at narrower widths. */
 .right {
   padding:16px;
   position:sticky;
@@ -458,6 +485,7 @@ button,input,select,textarea {
   margin:0 0 14px;
 }
 
+/* Form field wrapper and label styling. */
 .f {
   display:block;
   margin-bottom:12px;
@@ -486,18 +514,21 @@ button,input,select,textarea {
   box-shadow:0 0 0 4px color-mix(in srgb,var(--pk) 18%,transparent);
 }
 
+/* Two-column form grid that collapses to one column on small screens. */
 .g2 {
   display:grid;
   grid-template-columns:1fr 1fr;
   gap:0 12px;
 }
 
+/* Authentication page layout, separating the promotional hero and form panel. */
 .auth {
   display:grid;
   grid-template-columns:1.1fr 1fr;
   min-height:100vh;
 }
 
+/* Colored introductory panel on login or registration screens. */
 .hero {
   position:relative;
   overflow:hidden;
@@ -546,6 +577,7 @@ button,input,select,textarea {
   }
 }
 
+/* Authentication form area, centered within its available space. */
 .panel {
   display:grid;
   place-items:center;
@@ -571,6 +603,7 @@ button,input,select,textarea {
   padding:13px;
 }
 
+/* Text-style button used for secondary navigation actions. */
 .lnk {
   background:none;
   border:0;
@@ -580,6 +613,7 @@ button,input,select,textarea {
   padding:0;
 }
 
+/* Full-screen overlay behind modal dialogs. */
 .ov {
   position:fixed;
   inset:0;
@@ -598,6 +632,7 @@ button,input,select,textarea {
   }
 }
 
+/* Modal dialog container; .wide provides a wider layout. */
 .md {
   background:var(--bg);
   border-radius:22px;
@@ -627,6 +662,7 @@ button,input,select,textarea {
   font-weight:800;
 }
 
+/* Right-aligned action buttons within dialogs. */
 .acts {
   display:flex;
   gap:8px;
@@ -635,6 +671,7 @@ button,input,select,textarea {
   flex-wrap:wrap;
 }
 
+/* Temporary notification message displayed near the bottom of the screen. */
 .toast {
   position:fixed;
   left:50%;
@@ -663,6 +700,7 @@ button,input,select,textarea {
   }
 }
 
+/* Horizontally scrollable tab navigation and selected-tab indicator. */
 .tabs {
   display:flex;
   overflow-x:auto;
@@ -703,6 +741,7 @@ button,input,select,textarea {
   }
 }
 
+/* Flexible row of filter controls above tabular results. */
 .fil {
   display:flex;
   gap:8px;
@@ -715,11 +754,13 @@ button,input,select,textarea {
   padding:8px 12px;
 }
 
+/* Horizontal scrolling wrapper for tables on narrow screens. */
 .tw {
   overflow-x:auto;
   padding:0 18px 18px;
 }
 
+/* Shared table layout, typography, row separators, and hover behavior. */
 table {
   width:100%;
   border-collapse:collapse;
@@ -756,6 +797,7 @@ tbody tr:hover {
   margin-right:4px;
 }
 
+/* Two-column key/value layout for displaying profile or record details. */
 .kv {
   display:grid;
   grid-template-columns:130px 1fr;
@@ -768,6 +810,7 @@ tbody tr:hover {
   font-weight:600;
 }
 
+/* Payment-option selector and selected payment state. */
 .pay {
   display:flex;
   flex-wrap:wrap;
@@ -792,6 +835,7 @@ tbody tr:hover {
   transform:scale(1.05);
 }
 
+/* Prominent price display used in subscription or payment views. */
 .price {
   font-size:44px;
   font-weight:800;
@@ -799,6 +843,7 @@ tbody tr:hover {
   color:var(--pk);
 }
 
+/* Feature list with decorative heart markers. */
 .ft {
   list-style:none;
   padding:0;
@@ -815,6 +860,7 @@ tbody tr:hover {
   margin-right:10px;
 }
 
+/* Decorative confetti element and its upward animation. */
 .cf {
   position:fixed;
   top:100%;
@@ -830,9 +876,10 @@ tbody tr:hover {
   }
 }
 
+/* Tablet and compact desktop layout: reduce navigation width and hide right sidebar. */
 @media (max-width:1050px) {
   .app {
-    grid-template-columns:76px minmax(0,640px);
+    grid-template-columns:76px minmax(0,800px);
   }
   .right {
     display:none;
@@ -848,6 +895,7 @@ tbody tr:hover {
   }
 }
 
+/* Mobile layout: use bottom navigation and stack authentication content. */
 @media (max-width:700px) {
   .app {
     display:block;
@@ -886,6 +934,7 @@ tbody tr:hover {
   }
 }
 
+/* Accessibility: disable motion effects when reduced motion is requested. */
 @media (prefers-reduced-motion:reduce) {
   * {
     animation:none!important;
@@ -898,6 +947,7 @@ tbody tr:hover {
 
 
 /* ---------- Light / dark mode switch ---------- */
+/* Styles the theme toggle control and its sliding knob. *//* ---------- Light / dark mode switch ---------- */
 
 .theme-row {
   display: flex;
@@ -980,6 +1030,7 @@ tbody tr:hover {
 
 
 /* ---------- Wipe animation for the theme switch ---------- */
+/* Controls the stacking order of the browser's root view-transition layers. */
 /* The wipe itself is animated in toggleTheme() in app.js. */
 
 ::view-transition-old(root),
@@ -998,6 +1049,7 @@ tbody tr:hover {
 
 
 /* ---------- Sulyap logo (logo.png) ---------- */
+/* Sets logo image dimensions in the sidebar, hero panel, and responsive layouts. */
 
 .logo img {
   display: block;

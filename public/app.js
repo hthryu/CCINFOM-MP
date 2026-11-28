@@ -19,22 +19,22 @@
 
 
 // ============================================================
-// 1. CONSTANTS AND MOCK DATA
+// 1. CONSTANTS AND MOCK RECORDS
 // ============================================================
 
 // Dropdown choices
-const ORIENTATIONS = ['Straight', 'Gay', 'Lesbian', 'Bisexual', 'Pansexual'];
-const SCHOOLS = ['DLSU', 'ADMU', 'UP', 'UST'];
-const SPORTS = ['Pickleball', 'Basketball', 'Volleyball', 'Badminton', 'Swimming'];
-const HOBBIES = ['Shopping', 'Gaming', 'Reading', 'Cooking', 'Travel'];
-const FAMILY_PREFS = ['Fur Parent', 'Wants Kids', 'No Kids', 'Open'];
-const GOALS = ['Long-term', 'Short-term', 'Friendship', 'Unsure'];
-const PAYMENT_METHODS = ['Visa', 'Mastercard', 'Gcash', 'Maya', 'Bank Transfer'];
-const REPORT_CATEGORIES = ['Harassment', 'Fake Profile', 'Inappropriate Content', 'Spam', 'Other'];
+const ORIENTATIONS = ['Straight', 'Homosexual', 'Bisexual', 'Pansexual', 'Queer', 'Asexual'];
+const SCHOOLS = ['DLSU', 'ADMU', 'UPD', 'UST', 'FEU', 'UPM', 'PLM', 'NU', 'ADU', 'MAPUA', 'CSB', 'UE', 'CEU', 'LPU', 'JRU', 'SBU', 'AU', 'LETRAN', 'EAC', 'OTHERS'];
+const SPORTS = ['Pickleball', 'Basketball', 'Volleyball', 'Badminton', 'Table Tennis' ,'Swimming', 'Tennis', 'Golf', 'Martial Arts', 'Dance', 'Others'];
+const HOBBIES = ['Gaming', 'Cooking', 'Reading', 'Drawing', 'Watching', 'Music', 'Partying', 'Photography', 'Eating', 'Travelling', 'Shopping', 'Others'];
+const FAMILY_PREFS = ['No Children', 'Want Children', 'Undecided', 'Fur Parent'];
+const GOALS = ['Long-term', 'Casual', 'Any'];
+const PAYMENT_METHODS = ['Credit Card', 'Debit Card', 'E-Wallet', 'Online'];
+const REPORT_CATEGORIES = ['Abuse/Harrasment', 'Sexual Harassment', 'Inappropriate Name', 'Racism/Sexism', 'Other'];
 
-const PREMIUM_PRICE = 759;
+const PREMIUM_PRICE = 299.00;
 const BASIC_MATCH_LIMIT = 3;
-const TODAY = '2026-11-22';
+const TODAY = new Date().toLocaleDateString(); // formats date based on user's browser locale
 
 // Fixed options used by the admin "Update" form
 const FIELD_OPTIONS = {
@@ -46,7 +46,7 @@ const FIELD_OPTIONS = {
   goal: GOALS,
   method: PAYMENT_METHODS,
   category: REPORT_CATEGORIES,
-  accountStatus: ['Active', 'Suspended', 'Banned'],
+  accountStatus: ['Active', 'Inactive', 'On-hold', 'Banned'],
   access: ['User', 'Admin'],
   action: ['Pending', 'Warning', 'Suspended', 'Dismissed', 'Banned'],
 };
@@ -60,6 +60,7 @@ function makeUser(id, name, birthYear, gender, school, email,
     orientation, prefSchool, sport, hobby, family, goal,
     isPremium, access,
     accountStatus: 'Active',
+    updatedDate: new Date().toISOString().slice(0, 10),
   };
 }
 
@@ -108,8 +109,11 @@ const state = {
   signupDraft: {},         // step 1 answers while signing up
   matches: null,           // null until "Generate matches" is clicked
   matchYearFilter: '',
-  payMethod: 'Gcash',
+  matchUpdatedYear: '',
+  payMethod: 'Credit Card',
   adminTab: 'profiles',
+  reportTab: 'monthly',
+  reportGenerated: {},
   adminFilters: {},        // { tabName: { column: value } }
   reportMonth: '2026-11',
   incidentFilter: { year: '', month: '', day: '' },
@@ -137,6 +141,7 @@ const ICON_PATHS = {
   ticket: 'M3 8a2 2 0 0 0 0 8v2h18v-2a2 2 0 0 1 0-8V6H3zM13 6v12',
   wallet: 'M3 7h16a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM3 7l12-3v3M17 14h2',
   shield: 'M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z',
+  reports: 'M4 19V5m0 14h17M8 16v-4m5 4V7m5 9V3',
 };
 
 function icon(name) {
@@ -329,6 +334,7 @@ const NAV_ITEMS = [
   { page: 'tickets', icon: 'ticket', label: 'Tickets' },
   { page: 'finances', icon: 'wallet', label: 'Finances' },
   { page: 'admin', icon: 'shield', label: 'Dashboard' },
+  { page: 'reports', icon: 'reports', label: 'Reports' },
 ];
 
 // Draws the whole screen. Call this again after any state change.
@@ -341,9 +347,12 @@ function render() {
   const me = state.user;
   const isAdmin = me.access === 'Admin';
 
-  // Admins only see Profile + Admin. Regular users never see Admin.
+  // Admins see Profile, Dashboard, and Reports.
+  // Regular users never see admin pages.
   const navItems = NAV_ITEMS.filter((item) => {
-    return isAdmin ? ['home', 'admin'].includes(item.page) : item.page !== 'admin';
+    return isAdmin
+      ? ['admin', 'reports'].includes(item.page)
+      : !['admin', 'reports'].includes(item.page);
   });
 
   const navButtons = navItems.map((item) => `
@@ -389,6 +398,7 @@ function renderCurrentPage() {
     finances: renderFinances,
     premium: renderPremium,
     admin: renderAdmin,
+    reports: renderReports,
   };
   return pages[state.page]();
 }
@@ -411,15 +421,7 @@ function renderRightColumn() {
       <button class="cta" onclick="goTo('premium')">Upgrade for life</button>
     </div>` : '';
 
-  return `
-    ${upsell}
-    <div class="card" style="--i:1">
-      <h3 style="margin:0 0 6px">How matching works</h3>
-      <div class="mut">
-        We compare school preferences, sport, hobby, family plans and relationship goals,
-        then score every profile out of 5. Basic accounts see the top ${BASIC_MATCH_LIMIT} matches.
-      </div>
-    </div>`;
+  return `${upsell}`;
 }
 
 // Small menu opened from the name chip at the bottom of the sidebar
@@ -506,7 +508,7 @@ function renderAuthForm() {
       ${textField('Display name', 'displayName', 'text', draft.name || '')}
       <div class="g2">
         ${textField('Birth year', 'birthYear', 'number', draft.birthYear || 2005)}
-        ${selectField('Gender', 'gender', ['F', 'M', 'X'], draft.gender)}
+        ${selectField('Gender', 'gender', ['Male', 'Female', 'Non-binary'], draft.gender)}
       </div>
       ${selectField('School', 'school', SCHOOLS, draft.school)}
       <label style="display:flex;gap:8px;margin-bottom:12px">
@@ -661,13 +663,54 @@ function renderHome() {
 
 // Scores every eligible user against the current user, best first
 function generateMatches() {
+  const years = [...new Set(
+    users.map((u) => u.updatedDate?.slice(0, 4)).filter(Boolean)
+  )].sort((a, b) => b - a);
+
+  const yearOptions = years
+    .map((year) => `<option value="${year}">${year}</option>`)
+    .join('');
+
+  openModal(`
+    <h3>Generate User Compatibility Report</h3>
+    <p class="mut">Select the reporting year based on the date their interests were last updated.</p>
+
+    ${selectField('Reporting Year', 'matchUpdatedYear', years, state.matchUpdatedYear || years[0])}
+
+    <div class="acts">
+      <button class="ghost" onclick="closeModal()">Cancel</button>
+      <button class="cta" onclick="confirmGenerateMatches()">Generate Matches</button>
+    </div>
+  `);
+}
+
+function confirmGenerateMatches() {
+  const selectedYear = valueOf('matchUpdatedYear');
+
+  if (!selectedYear) {
+    toast('Please select a reporting year');
+    return;
+  }
+
+  state.matchUpdatedYear = selectedYear;
+  state.matchYearFilter = '';
+
   const me = state.user;
 
   state.matches = users
-    .filter((other) => other.id !== me.id && other.access === 'User' && other.accountStatus === 'Active')
-    .map((other) => ({ ...other, score: computeScore(me, other) }))
+    .filter((other) =>
+      other.id !== me.id &&
+      other.access === 'User' &&
+      other.accountStatus === 'Active' &&
+      other.updatedDate?.startsWith(selectedYear)
+    )
+    .map((other) => ({
+      ...other,
+      score: computeScore(me, other)
+    }))
     .sort((a, b) => b.score - a.score);
 
+  closeModal();
   toast('Matches ready');
   render();
 }
@@ -694,11 +737,25 @@ function renderMatches() {
     </div>`;
 
   if (!state.matches) {
-    return `${header}<div class="empty"><div class="big">💘</div><p>Please generate matches first.</p></div>`;
+    return `
+      ${header}<div class="empty"><div class="big">💘</div><p>Please generate matches first.</p></div>
+          <div class="card" style="--i:1">
+      <h3 style="margin:0 0 6px">How matching works</h3>
+      <div class="mut">
+        We compare profiles based on school preferences, sports, hobbies, family plans, and relationship goals, 
+        assigning each a compatibility score out of 5. Key criteria, such as sexual orientation, preferred school, 
+        and relationship goals, carry greater weight in the overall score.
+      </div>
+    </div>`;
   }
 
-  // Year filter options come from whoever is in the match list
-  const years = [...new Set(state.matches.map((m) => m.birthYear))].sort();
+  // Year filter options come from the interests update dates
+  const years = [...new Set(
+    state.matches
+      .map((m) => m.updatedDate?.slice(0, 4))
+      .filter(Boolean)
+  )].sort((a, b) => b - a);
+
   const yearOptions = years
     .map((y) => `<option ${String(y) === String(state.matchYearFilter) ? 'selected' : ''}>${y}</option>`)
     .join('');
@@ -706,7 +763,7 @@ function renderMatches() {
   // Basic accounts only see the top few. Rank always uses the full list.
   const limit = me.isPremium ? state.matches.length : BASIC_MATCH_LIMIT;
   const visible = state.matches
-    .filter((m) => !state.matchYearFilter || String(m.birthYear) === String(state.matchYearFilter))
+    .filter((m) => !state.matchYearFilter || m.updatedDate?.startsWith(state.matchYearFilter))
     .slice(0, limit);
 
   const rows = visible.map((match, index) => {
@@ -727,10 +784,10 @@ function renderMatches() {
     ${header}
     <div class="fil">
       <select onchange="state.matchYearFilter = this.value; render()">
-        <option value="">Filter by year</option>
+        <option value="">Filter by last time updated</option>
         ${yearOptions}
       </select>
-      <span class="mut" style="align-self:center">Rank · Name · Score</span>
+      <span class="mut" style="align-self:center"></span>
     </div>
     ${rows || '<div class="empty">No matches for this year.</div>'}
     ${upsell}`;
@@ -777,6 +834,7 @@ function submitReport(reportedId) {
     status: 'Open',
     action: 'Pending',
     date: TODAY,
+    resolvedDate: null
   });
 
   closeModal();
@@ -831,6 +889,7 @@ function saveInterests() {
     hobby: valueOf('hobby'),
     family: valueOf('family'),
     goal: valueOf('goal'),
+    updatedDate: new Date().toISOString().slice(0, 10),
   });
 
   state.matches = null; // old scores no longer apply
@@ -1033,25 +1092,29 @@ function cellValue(row, column) {
 }
 
 function renderAdmin() {
-  const tableTabs = Object.keys(ADMIN_TABLES).map((key) => [key, ADMIN_TABLES[key].title]);
-  const allTabs = [...tableTabs, ['monthly', 'Monthly premium'], ['incidents', 'Incidents']];
+  const tableTabs = Object.keys(ADMIN_TABLES).map((key) => [
+    key,
+    ADMIN_TABLES[key].title
+  ]);
 
-  const tabButtons = allTabs.map(([key, title]) => `
+  const tabButtons = tableTabs.map(([key, title]) => `
     <button class="${state.adminTab === key ? 'on' : ''}"
-            onclick="state.adminTab = '${key}'; render()">${title}</button>`).join('');
+            onclick="state.adminTab = '${key}'; render()">
+      ${title}
+    </button>
+  `).join('');
 
-  let content;
-  if (state.adminTab === 'monthly') content = renderMonthlyReport();
-  else if (state.adminTab === 'incidents') content = renderIncidentsReport();
-  else content = renderAdminTable(state.adminTab);
+  const content = renderAdminTable(state.adminTab);
 
   return `
     <div class="head">
       <h2>Dashboard</h2>
       <button class="ghost" onclick="openPasswordModal()">Change password</button>
     </div>
+
     <div class="tabs">${tabButtons}</div>
-    ${content}`;
+    ${content}
+  `;
 }
 
 function renderAdminTable(tabName) {
@@ -1171,6 +1234,10 @@ function saveEdit(tabName, id) {
     else record[key] = value;
   });
 
+  if (tabName === 'profiles' || tabName === 'interests') {
+    record.updatedDate = new Date().toISOString().slice(0, 10);
+  }
+
   closeModal();
   render();
   toast('Saved');
@@ -1194,6 +1261,110 @@ function deleteRecord(tabName, id) {
   closeModal();
   render();
   toast('Deleted');
+}
+
+// ============================================================
+// REPORTS
+// ============================================================
+
+function renderReports() {
+  const reportTabs = [
+    ['monthly', 'Monthly Premium'],
+    ['incidents', 'Incidents'],
+  ];
+
+  const tabButtons = reportTabs.map(([key, title]) => `
+    <button class="${state.reportTab === key ? 'on' : ''}"
+            onclick="state.reportTab = '${key}'; render()">
+      ${title}
+    </button>
+  `).join('');
+
+  const hasGenerated = state.reportGenerated[state.reportTab];
+
+  const content = hasGenerated
+    ? (state.reportTab === 'monthly'
+        ? renderMonthlyReport()
+        : renderIncidentsReport())
+    : `
+      <div class="empty">
+        <div class="big">📊</div>
+        <p>Click Generate Report to view ${state.reportTab === 'monthly' ? 'monthly premium' : 'incident'} records.</p>
+      </div>
+    `;
+
+  return `
+    <div class="head">
+      <h2>Reports</h2>
+      <button class="cta" onclick="generateReport()">Generate Report</button>
+    </div>
+
+    <div class="tabs">${tabButtons}</div>
+    ${content}
+  `;
+}
+
+function generateReport() {
+  if (state.reportTab === 'monthly') {
+    openModal(`
+      <h3>Generate Monthly Premium Report</h3>
+      <p class="mut">Select the month and year based on the payment date.</p>
+
+      <label class="f">
+        <span>Reporting Month</span>
+        <input type="month" id="selectedReportMonth" value="${state.reportMonth}">
+      </label>
+
+      <div class="acts">
+        <button class="ghost" onclick="closeModal()">Cancel</button>
+        <button class="cta" onclick="confirmGenerateReport()">Generate Report</button>
+      </div>
+    `);
+  } else {
+    openModal(`
+      <h3>Generate Profile Incident Report</h3>
+      <p class="mut">Select the reporting period based on the ticket resolution date.</p>
+
+      <div class="g2">
+        ${selectField('Year', 'selectedYear', ['All', 2025, 2026], state.incidentFilter.year || 'All')}
+        ${selectField('Month', 'selectedMonth',
+          ['All', ...Array.from({length: 12}, (_, i) => i + 1)],
+          state.incidentFilter.month || 'All')}
+        ${selectField('Day', 'selectedDay',
+          ['All', ...Array.from({length: 31}, (_, i) => i + 1)],
+          state.incidentFilter.day || 'All')}
+      </div>
+
+      <div class="acts">
+        <button class="ghost" onclick="closeModal()">Cancel</button>
+        <button class="cta" onclick="confirmGenerateReport()">Generate Report</button>
+      </div>
+    `);
+  }
+}
+
+function confirmGenerateReport() {
+  if (state.reportTab === 'monthly') {
+    const month = valueOf('selectedReportMonth');
+
+    if (!month) {
+      toast('Please select a reporting month');
+      return;
+    }
+
+    state.reportMonth = month;
+  } else {
+    state.incidentFilter = {
+      year: valueOf('selectedYear') === 'All' ? '' : valueOf('selectedYear'),
+      month: valueOf('selectedMonth') === 'All' ? '' : valueOf('selectedMonth'),
+      day: valueOf('selectedDay') === 'All' ? '' : valueOf('selectedDay')
+    };
+  }
+
+  state.reportGenerated[state.reportTab] = true;
+
+  closeModal();
+  render();
 }
 
 // REPORT: paid premium subscriptions for a chosen month
@@ -1232,9 +1403,11 @@ function renderIncidentsReport() {
 
   const matching = tickets
     .filter((t) => {
-      const year = t.date.slice(0, 4);
-      const month = Number(t.date.slice(5, 7));
-      const day = Number(t.date.slice(8));
+      if (t.status !== 'Resolved' || !t.resolvedDate) return false;
+
+      const year = t.resolvedDate.slice(0, 4);
+      const month = Number(t.resolvedDate.slice(5, 7));
+      const day = Number(t.resolvedDate.slice(8));
       return (!filter.year || year === String(filter.year))
           && (!filter.month || month === Number(filter.month))
           && (!filter.day || day === Number(filter.day));

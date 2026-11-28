@@ -41,7 +41,7 @@ CREATE TABLE interests(
     sport ENUM ('Pickleball', 'Basketball', 'Volleyball', 'Badminton', 'Table Tennis' ,'Swimming', 'Tennis', 'Golf', 'Martial Arts', 'Dance', 'Others') DEFAULT 'Others',
     hobby ENUM ('Gaming', 'Cooking', 'Reading', 'Drawing', 'Watching', 'Music', 'Partying', 'Photography', 'Eating', 'Travelling', 'Shopping', 'Others') DEFAULT 'Others',
     family_preferences ENUM ('No Children', 'Want Children', 'Undecided', 'Fur Parent') DEFAULT 'No Children',
-    relationship_goals ENUM ( 'Long-term', 'Casual', 'Any') DEFAULT 'Any',
+    relationship_goals ENUM ('Long-term', 'Casual', 'Any') DEFAULT 'Any',
     date_updated DATE,
     
     FOREIGN KEY (user_id) REFERENCES profiles(user_id)

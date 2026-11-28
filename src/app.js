@@ -34,12 +34,7 @@ connection.connect();
 
 // Declare a route
 fastify.get('/', async (request, reply) => {
-  reply.code(200).header('Content-Type', 'application/json; charset=utf-8');
-
-  console.log("MAKING THE QUERY WOWOWOWOWO !!!!!!!!!!!!!")
   var response = await sampleQuery('profiles', 'birthyear');
-  console.log("result:::: ", response);
-  console.log("QUERY DONW WOWOJALFKASKHFLKAHWLIY")
   return response;
 })
 
