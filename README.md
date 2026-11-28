@@ -45,7 +45,7 @@ This installs the packages listed in `package.json`.
 Manila_College_Dating_MS
 ```
 
-The database must be running before starting the application.
+The database must be running before initializing the administrator account or starting the application.
 
 ## 4. Create the Environment File
 
@@ -71,7 +71,26 @@ SESSION_SECRET=replace_with_a_long_random_secret
 
 Do not share or upload your `.env` file publicly.
 
-## 5. Run the Application
+## 5. Initialize the Administrator Account
+
+After setting up the database and `.env` file, run:
+
+```bash
+npm run seed:admin
+```
+
+This initializes the administrator account in the database.
+
+Default administrator credentials:
+
+| Field | Credentials |
+|---|---|
+| Email | admin@gmail.com |
+| Password | 123 |
+
+The initialization script does not overwrite an existing administrator password.
+
+## 6. Run the Application
 
 Open CMD or the VS Code terminal.
 
@@ -83,7 +102,7 @@ npm run dev
 
 Wait until the server successfully starts.
 
-## 6. Open the Website
+## 7. Open the Website
 
 Open your preferred web browser and visit:
 
@@ -91,20 +110,13 @@ Open your preferred web browser and visit:
 
 The Sulyap login page should appear.
 
-## 7. Administrator Login
+## 8. Administrator Login
 
-Use the following credentials to access the administrator dashboard:
+Use the administrator credentials from Step 5 to access the administrator dashboard.
 
-| Field | Credentials |
-|---|---|
-| Email | admin@gmail.com |
-| Password | 123 |
+**Note:** These are demonstration credentials for the local project setup. For security, replace the demonstration password before deploying the application outside a local development environment.
 
-**Note:** These are demonstration credentials for the local project setup. The administrator account must already exist in the database. If it is not included in the SQL setup script, create it using the project's supported account initialization process.
-
-For security, replace the demonstration password before deploying the application outside a local development environment.
-
-## 8. Running the Project Again
+## 9. Running the Project Again
 
 Whenever you want to run Sulyap again:
 
@@ -122,21 +134,10 @@ npm run dev
 http://localhost:6767
 ```
 
+You do not need to run `npm run seed:admin` every time. Only run it when setting up the administrator account for a new database.
+
 ## Troubleshooting
 
 | Problem | Possible Solution |
 |---|---|
-| `npm install` fails | Check your Node.js and npm installation. |
-| Database connection error | Check MySQL and your `.env` configuration. |
-| Website cannot be reached | Make sure `npm run dev` is running successfully. |
-| Admin login fails | Verify that the administrator account exists in the database. |
-| Port already in use | Check whether another application is using port `6767`. |
-
-## Project Information
-
-**Project Name:** Sulyap  
-**Database:** Manila_College_Dating_MS  
-**Backend:** Node.js and Fastify  
-**Database Management System:** MySQL  
-**Development Command:** `npm run dev`  
-**Local Website:** http://localhost:6767
+| `npm install
