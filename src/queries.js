@@ -1,8 +1,16 @@
-import { connection } from './app.js'
-
+import { connection } from './db.js';
 
 export async function sampleQuery(table, column) {
-    return await connection.query(
-        'SELECT ?? FROM ??', [column, table]
-    );
+  const allowedTables = ['profiles', 'interests', 'finances', 'tickets'];
+  const allowedColumns = ['birthyear', 'display_name', 'email'];
+
+  if (!allowedTables.includes(table) || !allowedColumns.includes(column)) {
+    throw new Error('Invalid table or column');
+  }
+
+  const [rows] = await connection.query(
+    `SELECT ${column} FROM ${table}`
+  );
+
+  return rows;
 }
