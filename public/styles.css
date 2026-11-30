@@ -342,6 +342,12 @@ nav:empty {
   animation:flow 8s ease infinite;
 }
 
+/* Premium profiles get a gold cover instead of pink */
+.cover.gold {
+  background: linear-gradient(120deg, #b8860b, #f5c542, #ffe9a0, #f5c542, #b8860b);
+  background-size: 300% 300%;
+}
+
 @keyframes flow {
   50% {
     background-position:100% 50%;
@@ -404,8 +410,8 @@ nav:empty {
 }
 
 .badge.pm {
-  background:linear-gradient(90deg,var(--pk),#ff9a62);
-  color:#fff;
+  background: linear-gradient(90deg, #d4a017, #f5c542);
+  color: #3b2a00;
 }
 
 .badge.ok {

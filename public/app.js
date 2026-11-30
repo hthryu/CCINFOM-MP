@@ -354,21 +354,6 @@ function statusClass(status) {
   return classes[status] || '';
 }
 
-// Compatibility score from 1 to 5 based on how many interests line up
-function computeScore(me, other) {
-  const checks = [
-    other.school === me.prefSchool,
-    me.school === other.prefSchool,
-    me.sport === other.sport,
-    me.hobby === other.hobby,
-    me.family === other.family,
-    me.goal === other.goal,
-  ];
-  const hits = checks.filter(Boolean).length;
-  const raw = Math.round(1 + 0.8 * hits * 1.2);
-  return Math.max(1, Math.min(5, raw));
-}
-
 // ---------- Light / dark mode ----------
 // The site follows the device setting until the user flips the switch.
 // Their choice is saved in the browser and sets data-theme on <html>.
@@ -864,7 +849,7 @@ function renderProfileCard(user, isOwn, matchedFields = []) {
     : `<button class="ghost bad" onclick="openReportModal(${user.id})">Report</button>`;
 
   return `
-    <div class="cover"></div>
+    <div class="cover ${user.isPremium ? 'gold' : ''}"></div>
     <div class="prof">
       <div class="row">
         ${avatar(user, 'lg')}
