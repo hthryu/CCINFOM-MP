@@ -9,7 +9,7 @@ USE Manila_College_Dating_MS;
     display_name VARCHAR(30) UNIQUE NOT NULL,
     email VARCHAR(255) UNIQUE NOT NULL,
     password_hash VARCHAR(255) NOT NULL,
-    birthyear YEAR NOT NULL,
+    birthyear YEAR,
     gender ENUM ('Male', 'Female', 'Non-binary') DEFAULT 'Non-binary',
     school ENUM  ('DLSU', 'ADMU', 'UPD', 'UST', 'FEU', 'UPM', 'PLM', 'NU', 'ADU', 'MAPUA', 'CSB', 'UE', 'CEU', 'LPU', 'JRU', 'SBU', 'AU', 'LETRAN', 'EAC', 'OTHERS') DEFAULT 'OTHERS',
     account_status ENUM ('Active', 'Inactive', 'On-hold', 'Banned') DEFAULT 'Active',

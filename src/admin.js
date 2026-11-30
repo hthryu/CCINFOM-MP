@@ -24,9 +24,9 @@ async function seedAdmin() {
         'admin',
         'admin@gmail.com',
         passwordHash,
-        2000,
-        'Non-binary',
-        'OTHERS',
+        null,
+        null,
+        null,
         'Active',
         null,
         true
