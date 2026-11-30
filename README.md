@@ -9,7 +9,7 @@ Sulyap is a college dating management system that allows users to create profile
 - Generate ranked compatibility matches by reporting year.
 - Click a match to view their profile card and a points breakdown of why you matched.
 - Orientation and gender compatibility is checked in both directions, including Non-binary users.
-- Report profiles by filing tickets, and track their status and action taken.
+- Report profiles by filing tickets, and track status and action taken of tickets filed by you and <ins>against</ins> you.
 - Buy Premium once for lifetime access.
 - Premium users see unlimited matches, a gold profile cover, and filters by school, relationship goal, and age range.
 - Switch between light and dark mode.
