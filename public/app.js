@@ -590,7 +590,7 @@ function renderRightColumn() {
     <div class="card fin-card ${state.page === 'finances' ? 'active' : ''}" style="--i:0">
       <h3 style="margin:0 0 6px">Finances</h3>
       <div class="mut">${mine.length} payment${mine.length === 1 ? '' : 's'} · ₱${paidTotal.toLocaleString('en-PH')} paid</div>
-      <button class="ghost" style="margin-top:12px" onclick="goTo('finances')">View finances</button>
+      <button class="ghost" style="margin-top:12px" onclick="goTo('finances')">View</button>
     </div>`;
 
   const upsell = !me.isPremium ? `
