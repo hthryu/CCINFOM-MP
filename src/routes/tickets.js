@@ -52,6 +52,48 @@ export default async function registerTicketRoutes(fastify) {
         return reply.code(500).send({ message: 'Unable to load your tickets.' });
       }
     });
+
+    // USER: TICKETS FILED AGAINST ME (reporter identity and reason are hidden)
+    fastify.get('/api/tickets/against-me', async (request, reply) => {
+      try {
+        const userId = request.session.userId;
+
+        if (!userId) {
+          return reply.code(401).send({ message: 'Please log in first.' });
+        }
+
+        const user = await getRegularUser(userId);
+
+        if (!user) {
+          return reply.code(403).send({ message: 'Access denied.' });
+        }
+
+        const [rows] = await connection.execute(`
+          SELECT
+            ticket_id AS id,
+            category,
+            ticket_status AS status,
+            date_issued AS date,
+            date_resolved AS resolvedDate,
+            action_taken AS action
+          FROM tickets
+          WHERE reported_id = ?
+          ORDER BY ticket_id DESC
+        `, [userId]);
+
+        return reply.send({
+          tickets: rows.map((t) => ({
+            ...t,
+            id: Number(t.id),
+            date: formatDateOnly(t.date),
+            resolvedDate: formatDateOnly(t.resolvedDate),
+          }))
+        });
+      } catch (error) {
+        request.log.error(error);
+        return reply.code(500).send({ message: 'Unable to load tickets against you.' });
+      }
+    });
     
     // SUBMIT REPORT / CREATE TICKET
     // New tickets always start as 'Open'.

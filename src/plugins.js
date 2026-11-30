@@ -4,7 +4,7 @@ import session from '@fastify/session';
 
 export async function registerPlugins(fastify) {
   await fastify.register(cors, {
-    origin: ['http://localhost:5500', 'http://127.0.0.1:5500'],
+    origin: ['http://localhost:6767'],
     credentials: true,
     methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
   });

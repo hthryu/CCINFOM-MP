@@ -1415,3 +1415,22 @@ input[type="checkbox"] { accent-color: var(--pk); width: 16px; height: 16px; cur
   background-size: 12px 8px;
   cursor: pointer;
 }
+
+/* Formal "i" icon for informational banners */
+.hint-icon.info {
+  font-family: Georgia, "Times New Roman", serif;
+  font-style: italic;
+  font-weight: 700;
+  font-size: 17px;
+  line-height: 1;
+}
+
+/* Finances lives in the right column on desktop; the left nav item is for tablet/phone */
+@media (min-width: 1051px) {
+  .side .nav.nav-finances { display: none; }
+}
+
+.fin-card.active {
+  border-color: var(--pk);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--pk) 15%, transparent);
+}

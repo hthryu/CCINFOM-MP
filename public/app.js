@@ -57,6 +57,7 @@ const FIELD_OPTIONS = {
 let users = [];
 let payments = [];
 let tickets = [];
+let ticketsAgainst = [];
 let interests = [];
 let availableMatches = [];
 let allAvailableMatches = [];
@@ -140,6 +141,7 @@ const state = {
   adminSort: {},        // { tabName: { key, dir } }
   adminSelected: {},    // { tabName: [ids] }
   matchFilters: { school: '', goal: '', minAge: '', maxAge: '' },
+  ticketTab: 'filed',      // filed | against
 };
 
 const ADMIN_PAGE_SIZE = 10;
@@ -522,7 +524,7 @@ function render() {
   });
 
   const navButtons = navItems.map((item) => `
-    <button class="nav ${state.page === item.page ? 'on' : ''}" onclick="goTo('${item.page}')">
+    <button class="nav ${state.page === item.page ? 'on' : ''} ${item.page === 'finances' ? 'nav-finances' : ''}" onclick="goTo('${item.page}')">
       ${icon(item.icon)}<span>${item.label}</span>
     </button>`).join('');
 
@@ -577,17 +579,29 @@ function goTo(page) {
 
 function renderRightColumn() {
   const me = state.user;
-  const showUpsell = !me.isPremium && me.access !== 'Admin';
+  if (me.access === 'Admin') return '';
 
-  const upsell = showUpsell ? `
-    <div class="card" style="--i:0">
+  const mine = payments.filter((p) => Number(p.userId) === Number(me.id));
+  const paidTotal = mine
+    .filter((p) => p.status === 'Paid')
+    .reduce((sum, p) => sum + Number(p.amount || 0), 0);
+
+  const finances = `
+    <div class="card fin-card ${state.page === 'finances' ? 'active' : ''}" style="--i:0">
+      <h3 style="margin:0 0 6px">Finances</h3>
+      <div class="mut">${mine.length} payment${mine.length === 1 ? '' : 's'} · ₱${paidTotal.toLocaleString('en-PH')} paid</div>
+      <button class="ghost" style="margin-top:12px" onclick="goTo('finances')">View finances</button>
+    </div>`;
+
+  const upsell = !me.isPremium ? `
+    <div class="card" style="--i:1">
       <h3 style="margin:0 0 6px">Go Premium</h3>
       <div class="mut">Unlimited matches, see who liked you and get seen first.</div>
       <div class="price" style="font-size:30px">₱${PREMIUM_PRICE}</div>
       <button class="cta" onclick="goTo('premium')">Upgrade for life</button>
     </div>` : '';
 
-  return `${upsell}`;
+  return `${finances}${upsell}`;
 }
 
 // Small menu opened from the name chip at the bottom of the sidebar
@@ -624,6 +638,8 @@ async function logOut() {
   replaceArray(tickets, []);
   replaceArray(availableMatches, []);
   replaceArray(allAvailableMatches, []);
+  replaceArray(ticketsAgainst, []);
+  state.ticketTab = 'filed';
   state.matchFilters = { school: '', goal: '', minAge: '', maxAge: '' };
   state.adminSelected = {};
 
@@ -926,7 +942,8 @@ function renderMatchExplanation(match) {
       return hit ? `${me.school} ↔ ${match.school}` : 'Not a mutual preference';
     }
     const [mine, theirs] = values[field];
-    return hit ? `Both: ${mine}` : `You: ${mine} · They: ${theirs}`;
+    if (!hit) return `You: ${mine} · Them: ${theirs}`;
+    return mine === theirs ? `Both: ${mine}` : `You: ${mine} · Them: ${theirs}`;
   };
 
   const rows = MATCH_CRITERIA.map((c) => {
@@ -1388,6 +1405,7 @@ async function loadTickets() {
 
   try {
     const result = await apiRequest('/tickets');
+    loadTicketsAgainst();
 
     replaceArray(tickets, result.tickets || []);
 
@@ -1398,6 +1416,19 @@ async function loadTickets() {
   } catch (error) {
     console.error('Failed to load tickets:', error);
     toast(error.message || 'Unable to load tickets.');
+  }
+}
+
+async function loadTicketsAgainst() {
+  if (!state.user || state.user.access === 'Admin') return;
+
+  try {
+    const result = await apiRequest('/tickets/against-me');
+    replaceArray(ticketsAgainst, result.tickets || []);
+
+    if (state.page === 'tickets') render();
+  } catch (error) {
+    console.error('Failed to load tickets against user:', error);
   }
 }
 
@@ -1514,9 +1545,50 @@ async function saveInterests() {
 // ============================================================
 
 function renderTickets() {
-  const mine = tickets.filter(
-    (t) => Number(t.reporterId) === Number(state.user.id)
-  );
+  const tabs = [
+    ['filed', `Filed by me (${tickets.filter((t) => Number(t.reporterId) === Number(state.user.id)).length})`],
+    ['against', `Against me (${ticketsAgainst.length})`],
+  ];
+
+  const tabButtons = tabs.map(([key, title]) => `
+    <button class="${state.ticketTab === key ? 'on' : ''}"
+            onclick="state.ticketTab = '${key}'; render()">${title}</button>
+  `).join('');
+
+  const header = `
+    <div class="head">
+      <h2>Tickets</h2>
+      <button class="cta" onclick="openFileTicketModal()">File ticket</button>
+    </div>
+    <div class="tabs">${tabButtons}</div>`;
+
+  if (state.ticketTab === 'against') {
+    const cards = ticketsAgainst.map((t, index) => `
+      <div class="card" style="--i:${index}">
+        <div style="display:flex;justify-content:space-between;gap:8px">
+          <b>Ticket #${t.id}</b>
+          <span class="badge ${statusClass(t.status)}">${escapeHtml(t.status)}</span>
+        </div>
+        <div class="mut">${escapeHtml(t.category)} · filed ${escapeHtml(t.date)}${t.resolvedDate ? ` · resolved ${escapeHtml(t.resolvedDate)}` : ''}</div>
+        <div style="margin-top:8px">
+          <span class="badge ${statusClass(t.action)}">Action: ${escapeHtml(t.action || 'None yet')}</span>
+        </div>
+      </div>`).join('');
+
+    return `
+      ${header}
+      <div class="hint">
+        <span class="hint-icon"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg></span>
+        <span class="hint-text"><b>Note:</b> These are reports other users filed about you. The reporter's identity and details are kept private.</span>
+      </div>
+      ${cards || `
+        <div class="empty">
+          <div class="big">✅</div>
+          <p>No tickets have been filed against you.</p>
+        </div>`}`;
+  }
+
+  const mine = tickets.filter((t) => Number(t.reporterId) === Number(state.user.id));
 
   const cards = mine.map((t, index) => `
     <div class="card" style="--i:${index}">
@@ -1526,21 +1598,16 @@ function renderTickets() {
       </div>
       <div class="mut">${t.category} · against ${escapeHtml(nameOf(t.reportedId))} · ${t.date}</div>
       <p style="margin:8px 0">${escapeHtml(t.reason)}</p>
-      <span class="badge ${statusClass(t.action)}">Action: ${t.action}</span>
+      <span class="badge ${statusClass(t.action)}">Action: ${escapeHtml(t.action || 'None yet')}</span>
     </div>`).join('');
 
-  const emptyState = `
-    <div class="empty">
-      <div class="big">🎟️</div>
-      <p>No tickets yet. Report a profile you are matched with from its page.</p>
-    </div>`;
-
   return `
-    <div class="head">
-      <h2>Tickets</h2>
-      <button class="cta" onclick="openFileTicketModal()">File ticket</button>
-    </div>
-    ${cards || emptyState}`;
+    ${header}
+    ${cards || `
+      <div class="empty">
+        <div class="big">🎟️</div>
+        <p>No tickets yet. Report a profile you are matched with from its page.</p>
+      </div>`}`;
 }
 
 async function openFileTicketModal() {
