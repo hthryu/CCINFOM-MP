@@ -21,7 +21,6 @@
   --ok:#12a150;
   --bad:#e11d48;
   color-scheme:light;
-  box-sizing:border-box;
   padding-top:env(safe-area-inset-top,0px);
   padding-bottom:env(safe-area-inset-bottom,0px);
 }
@@ -84,7 +83,6 @@ button,input,select,textarea {
 
 /* Wider admin layout that uses the space normally reserved for the right sidebar. */
 .app.admin {
-  height:auto;
   grid-template-columns:250px minmax(0,1420px);
 }
 
@@ -115,14 +113,27 @@ button,input,select,textarea {
 }
 /* Left navigation panel; remains visible while the page scrolls. */
 .side {
-  position:sticky;
-  top:0;
-  height:100vh;
-  padding:14px 12px;
-  display:flex;
-  flex-direction:column;
-  gap:4px;
-  border-right:1px solid var(--bd);
+  position: sticky;
+  top: 0;
+  align-self: start;
+
+  height: 100vh;
+  height: 100dvh;
+
+  padding: 14px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+
+  border-right: 1px solid var(--bd);
+
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+}
+
+.side > * {
+  min-height: 0;
 }
 
 /* Shared layout and typography for the Sulyap brand logo. */
@@ -148,7 +159,9 @@ button,input,select,textarea {
 
 /* Navigation links, including hover and active states. */
 .nav {
+  max-width: 100%;
   display:flex;
+  flex-wrap: wrap;
   align-items:center;
   gap:14px;
   padding:11px 14px;
@@ -175,10 +188,6 @@ button,input,select,textarea {
   overflow:visible
 }
 
-.nav svg path {
-  vector-effect: none;
-}
-
 .nav:hover {
   background:var(--s2);
 }
@@ -190,6 +199,10 @@ button,input,select,textarea {
 .nav.on {
   font-weight:800;
   color:var(--pk);
+}
+
+nav:empty {
+  display: none;
 }
 
 /* Primary call-to-action button style. */
@@ -484,7 +497,7 @@ button,input,select,textarea {
   height:8px;
   border-radius:9px;
   background:var(--s2);
-  overflow:visible;
+  overflow:hidden;
   margin-top:6px;
   max-width:220px;
 }
@@ -607,13 +620,6 @@ button,input,select,textarea {
     transform:translateY(-115vh) rotate(40deg);
     opacity:0;
   }
-}
-
-/* Authentication form area, centered within its available space. */
-.panel {
-  display:grid;
-  place-items:center;
-  padding:28px;
 }
 
 .box {
@@ -960,7 +966,7 @@ tbody tr:hover {
 
 
 /* ---------- Light / dark mode switch ---------- */
-/* Styles the theme toggle control and its sliding knob. *//* ---------- Light / dark mode switch ---------- */
+/* Styles the theme toggle control and its sliding knob. */
 
 .theme-row {
   display: flex;
@@ -1017,6 +1023,9 @@ tbody tr:hover {
 /* On the log in screen the switch floats in the top-right corner */
 .panel {
   position: relative;
+  display: grid;
+  place-items: center;
+  padding: 28px;
 }
 
 .panel .theme-row {
@@ -1137,4 +1146,38 @@ tbody tr:hover {
 
 .password-toggle.visible {
   color: var(--pk);
+}
+
+/* Make the admin sidebar behave exactly like the user sidebar */
+.side {
+  height: 100dvh;
+  max-height: 100dvh;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: none;
+}
+
+/* Nothing inside the nav may spill out and add phantom scroll space */
+.side .nav,
+.side .nav svg {
+  overflow: hidden;
+}
+
+.side .nav:hover svg {
+  transform: scale(1.08); /* no rotate, so it can't extend past the edge */
+}
+
+/* Only the last pinned item takes the free space, and never creates extra height */
+.side .theme-row { margin-top: auto; }
+.side .chip-me   { margin-top: 0; }
+.side > :last-child { margin-bottom: 0; }
+
+/* Sidebar must never be taller than the screen, in admin or user */
+.app.admin .side {
+  height: 100dvh;
+  min-height: 0;
+}
+
+.app.admin .right {
+  display: none;
 }

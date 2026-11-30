@@ -743,12 +743,17 @@ async function handleLogin() {
 
 function handleSignupStep1() {
   const email = valueOf('email').trim().toLowerCase();
+  const emailRegex = /^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\.[a-zA-Z]{2,})+$/;
   const name = valueOf('displayName').trim();
   const password = valueOf('password');
   const birthYear = Number(valueOf('birthYear'));
 
-  if (!email.includes('@') || password.length < 8 || !name) {
-    toast('Add a valid email, an 8+ character password and a name');
+  if (
+    !emailRegex.test(email.trim()) ||
+    password.length < 8 ||
+    !name.trim()
+  ) {
+    toast('Enter a valid email, an 8+ character password and a name.');
     return;
   }
 
@@ -829,11 +834,8 @@ function renderProfileCard(user, isOwn, matchedFields = []) {
     { field: 'hobby', value: user.hobby },
     { field: 'family_preferences', value: user.family },
     { field: 'relationship_goals', value: user.goal },
-    {
-      field: 'preferred_school',
-      value: user.prefSchool ? `${user.prefSchool} preferred` : null
-    },
-    { field: 'orientation', value: user.orientation }
+    { field: 'preferred_school', value: user.prefSchool ? `${user.prefSchool} preferred` : null },
+    { field: 'sexual_orientation', value: user.orientation }
   ]
     .filter((tag) => tag.value)
     .map((tag) => {
@@ -1616,7 +1618,7 @@ const ADMIN_TABLES = {
       { key: 'gender', label: 'Gender' },
       { key: 'school', label: 'School' },
       { key: 'accountStatus', label: 'Account Status', badge: true },
-      { key: 'isPremium', label: 'Premium Status', format: (r) => r.isPremium ? 'Lifetime' : 'Not subscribed' },
+      { key: 'isPremium', label: 'Premium Status'},
       { key: 'access', label: 'Access' },
     ],
     filters: ['accountStatus', 'isPremium', 'access'],
@@ -1692,23 +1694,24 @@ function formatDateTime(value) {
 
 // Value shown in a table cell (uses the column's format function if it has one)
 function cellValue(row, column) {
+  // Handle access separately
+  if (column.key === 'access') {
+    return Number(row.access) === 1 ? 'Admin' : 'User';
+  }
+
+  // Handle premium status using the original database value
+  if (column.key === 'isPremium') {
+    return Number(row.isPremium) === 1 ? 'Premium' : 'Basic';
+  }
+
   const value = column.format
     ? column.format(row)
     : row[column.key];
-
-  if (column.key === 'access') {
-    return Number(value) === 1 ? 'Admin' : 'User';
-  }
-
-  if (column.key === 'isPremium') {
-    return value ? 'Premium' : 'Basic';
-  }
 
   if (typeof value === 'boolean') {
     return value ? 'Yes' : 'No';
   }
 
-  // Format date and time fields
   if (
     value &&
     typeof value === 'string' &&
@@ -1805,7 +1808,9 @@ function renderAdminTable(tabName) {
     <div class="tw">
       <table>
         <thead><tr>${headerCells}<th></th></tr></thead>
-        <tbody>${bodyRows || '<tr><td colspan="9" class="mut">No records match.</td></tr>'}</tbody>
+        <tbody>
+          ${bodyRows || `<tr><td colspan="${table.columns.length + 1}" class="mut">No records match.</td></tr>`}
+        </tbody>
       </table>
     </div>`;
 }
@@ -1893,7 +1898,7 @@ function openEditModal(tabName, id) {
       );
     }
     if (key === 'isPremium') {
-      return selectField('Premium', `edit_${key}`, options, record.isPremium ? 'Premium' : 'Basic');
+      return selectField('Premium', `edit_${key}`, options, Number(record.isPremium) === 1 ? 'Premium' : 'Basic');
     }
     if (options) return selectField(key, `edit_${key}`, options, record[key]);
     return textField(key, `edit_${key}`, 'text', record[key]);
@@ -2201,7 +2206,7 @@ function renderIncidentsReport() {
     .filter((t) => {
       if (t.status !== 'Resolved' || !t.resolvedDate || String(t.reportedId) !== String(filter.userId)) return false;
 
-      const [year, month, day] = t.resolvedDate.split('-');
+      const [year, month, day] = String(t.resolvedDate).slice(0, 10).split('-');
 
       return (!filter.year || year === String(filter.year))
           && (!filter.month || month === String(filter.month).padStart(2, '0'))
@@ -2249,7 +2254,6 @@ async function checkSession() {
       }
 
       if (state.user.access !== 'Admin') {
-        await loadInterests();
         await Promise.all([
           loadInterests(),
           loadMatches(),
