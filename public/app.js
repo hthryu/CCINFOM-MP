@@ -1790,7 +1790,7 @@ function renderAdminTable(tabName) {
 
       return column.badge
         ? `<td><span class="badge ${statusClass(value)}">${escapeHtml(value)}</span></td>`
-        : `<td>${escapeHtml(value)}</td>`;
+        : `<td class="${column.key === 'reason' ? 'truncate' : ''}" title="${escapeHtml(value)}">${escapeHtml(value)}</td>`
     }).join('');
 
     return `
@@ -2220,8 +2220,8 @@ function renderIncidentsReport() {
       <td>${t.id}</td>
       <td>${escapeHtml(t.category)}</td>
       <td>${t.reportedId}</td>
-      <td style="white-space:normal;min-width:200px">${escapeHtml(t.reason)}</td>
-      <td><span class="badge ${statusClass(t.action)}">${escapeHtml(t.action)}</span></td>
+      <td class="truncate" title="${escapeHtml(t.reason)}">${escapeHtml(t.reason)}</td>
+      <td class="truncate" title="${escapeHtml(t.action)}">${escapeHtml(t.action)}</td>
       <td>${t.resolvedDate}</td>
     </tr>`).join('');
 

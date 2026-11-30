@@ -1250,3 +1250,11 @@ tbody tr:hover {
   /* Login / sign up */
   .panel { padding: 72px 20px 28px; }
 }
+
+/* Long text in table cells shows "..." and the full text appears on hover */
+td.truncate {
+  max-width: 220px; /* change to make cells wider or narrower */
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
