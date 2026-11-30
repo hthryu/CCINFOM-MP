@@ -134,7 +134,12 @@ const state = {
   adminFilters: {},        // { tabName: { column: value } }
   reportMonth: '2026-11',
   incidentFilter: { userId: '', year: '', month: '', day: '' },
+  adminSearch: {},         // { tabName: 'search text' }
+  adminPage: {},           // { tabName: 1 }
+  matchReport: { userId: '', year: '', month: '', matches: [] },
 };
+
+const ADMIN_PAGE_SIZE = 10;
 
 function replaceArray(target, records) {
   target.splice(0, target.length, ...records);
@@ -211,6 +216,7 @@ async function loadAdminData() {
     toast(error.message || 'Unable to load admin records.');
   }
 }
+
 
 // ============================================================
 // 3. SMALL HELPERS
@@ -1730,6 +1736,8 @@ function renderAdmin() {
       <button class="ghost" onclick="openPasswordModal()">Change password</button>
     </div>
 
+    ${renderAdminStats()}
+
     <div class="tabs">${tabButtons}</div>
     ${content}
   `;
@@ -1739,13 +1747,6 @@ function renderAdminTable(tabName) {
   const table = ADMIN_TABLES[tabName];
   const activeFilters = state.adminFilters[tabName] || {};
   const columnFor = (key) => table.columns.find((c) => c.key === key);
-
-  // Keep only rows that match every chosen filter
-  const rows = table.data.filter((row) => {
-    return table.filters.every((key) => {
-      return !activeFilters[key] || cellValue(row, columnFor(key)) === activeFilters[key];
-    });
-  });
 
   // One dropdown per filterable column, built from the values that exist
   const filterDropdowns = table.filters.map((key) => {
@@ -1760,6 +1761,7 @@ function renderAdminTable(tabName) {
         ${escapeHtml(value)}
       </option>
     `).join('');
+
     return `
       <select onchange="setAdminFilter('${tabName}', '${key}', this.value)">
         <option value="">${column.label}: all</option>
@@ -1767,15 +1769,60 @@ function renderAdminTable(tabName) {
       </select>`;
   }).join('');
 
+  return `
+    <div class="fil">
+      <input class="search" type="search"
+        placeholder="Search ${table.title.toLowerCase()}..."
+        value="${escapeHtml(state.adminSearch[tabName] || '')}"
+        oninput="setAdminSearch('${tabName}', this.value)">
+      ${filterDropdowns}
+    </div>
+    <div id="adminResults">${renderAdminResults(tabName)}</div>`;
+}
+
+// Rows after filters + search (before pagination)
+function getAdminRows(tabName) {
+  const table = ADMIN_TABLES[tabName];
+  const activeFilters = state.adminFilters[tabName] || {};
+  const query = (state.adminSearch[tabName] || '').trim().toLowerCase();
+  const columnFor = (key) => table.columns.find((c) => c.key === key);
+
+  return table.data.filter((row) => {
+    const passesFilters = table.filters.every((key) =>
+      !activeFilters[key] || cellValue(row, columnFor(key)) === activeFilters[key]
+    );
+
+    if (!passesFilters) return false;
+    if (!query) return true;
+
+    return table.columns.some((column) =>
+      String(cellValue(row, column)).toLowerCase().includes(query)
+    );
+  });
+}
+
+// Table body + pager. Rendered separately so typing in the search box
+// doesn't rebuild the input and lose focus.
+function renderAdminResults(tabName) {
+  const table = ADMIN_TABLES[tabName];
+  const rows = getAdminRows(tabName);
+
+  const totalPages = Math.max(1, Math.ceil(rows.length / ADMIN_PAGE_SIZE));
+  const page = Math.min(Math.max(1, state.adminPage[tabName] || 1), totalPages);
+  state.adminPage[tabName] = page;
+
+  const start = (page - 1) * ADMIN_PAGE_SIZE;
+  const pageRows = rows.slice(start, start + ADMIN_PAGE_SIZE);
+
   const headerCells = table.columns.map((c) => `<th>${c.label}</th>`).join('');
 
-  const bodyRows = rows.map((row, index) => {
+  const bodyRows = pageRows.map((row, index) => {
     const cells = table.columns.map((column) => {
       const value = cellValue(row, column);
 
       return column.badge
         ? `<td><span class="badge ${statusClass(value)}">${escapeHtml(value)}</span></td>`
-        : `<td class="${column.key === 'reason' ? 'truncate' : ''}" title="${escapeHtml(value)}">${escapeHtml(value)}</td>`
+        : `<td class="${column.key === 'reason' ? 'truncate' : ''}" title="${escapeHtml(value)}">${escapeHtml(value)}</td>`;
     }).join('');
 
     return `
@@ -1789,8 +1836,10 @@ function renderAdminTable(tabName) {
       </tr>`;
   }).join('');
 
+  const shownFrom = rows.length ? start + 1 : 0;
+  const shownTo = start + pageRows.length;
+
   return `
-    <div class="fil">${filterDropdowns}</div>
     <div class="tw">
       <table>
         <thead><tr>${headerCells}<th></th></tr></thead>
@@ -1798,12 +1847,71 @@ function renderAdminTable(tabName) {
           ${bodyRows || `<tr><td colspan="${table.columns.length + 1}" class="mut">No records match.</td></tr>`}
         </tbody>
       </table>
+    </div>
+    <div class="pager">
+      <span class="mut">Showing ${shownFrom}–${shownTo} of ${rows.length}</span>
+      <div class="btns">
+        <button class="ghost sm" ${page <= 1 ? 'disabled' : ''}
+                onclick="setAdminPage('${tabName}', ${page - 1})">← Prev</button>
+        <span class="mut">Page ${page} of ${totalPages}</span>
+        <button class="ghost sm" ${page >= totalPages ? 'disabled' : ''}
+                onclick="setAdminPage('${tabName}', ${page + 1})">Next →</button>
+      </div>
     </div>`;
+}
+
+function refreshAdminResults(tabName) {
+  const box = document.getElementById('adminResults');
+  if (box) box.innerHTML = renderAdminResults(tabName);
+}
+
+function setAdminSearch(tabName, value) {
+  state.adminSearch[tabName] = value;
+  state.adminPage[tabName] = 1;
+  refreshAdminResults(tabName);
+}
+
+function setAdminPage(tabName, page) {
+  state.adminPage[tabName] = page;
+  refreshAdminResults(tabName);
 }
 
 function setAdminFilter(tabName, key, value) {
   state.adminFilters[tabName] = { ...(state.adminFilters[tabName] || {}), [key]: value };
   render();
+}
+
+function renderAdminStats() {
+  const peso = (n) => `₱${n.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+  const members = users.filter((u) => Number(u.access) !== 1);
+  const premium = members.filter((u) => Number(u.isPremium) === 1).length;
+  const premiumPct = members.length ? Math.round((premium / members.length) * 100) : 0;
+  const notActive = members.filter((u) => u.accountStatus !== 'Active').length;
+  const unresolved = tickets.filter((t) => t.status !== 'Resolved').length;
+
+  const thisMonth = TODAY.slice(0, 7);
+  const paid = payments.filter((p) => p.status === 'Paid');
+  const sum = (list) => list.reduce((total, p) => total + Number(p.amount || 0), 0);
+  const monthRevenue = sum(paid.filter((p) => String(p.date || '').slice(0, 7) === thisMonth));
+
+  const cards = [
+    { label: 'Total users', value: members.length, sub: `${notActive} not active` },
+    { label: 'Premium users', value: premium, sub: `${premiumPct}% of users` },
+    { label: 'Unresolved tickets', value: unresolved, sub: `${tickets.length} total` },
+    { label: 'Revenue this month', value: peso(monthRevenue), sub: 'Paid payments only' },
+    { label: 'Total revenue', value: peso(sum(paid)), sub: `${paid.length} paid payments` },
+  ];
+
+  return `
+    <div class="stats">
+      ${cards.map((c, i) => `
+        <div class="stat" style="--i:${i}">
+          <div class="stat-label">${c.label}</div>
+          <div class="stat-num">${c.value}</div>
+          <div class="stat-sub">${c.sub}</div>
+        </div>`).join('')}
+    </div>`;
 }
 
 // View: show every field of one record
@@ -2016,10 +2124,145 @@ async function deleteRecord(tabName, id) {
 // REPORTS
 // ============================================================
 
+const MATCH_FIELD_LABELS = {
+  preferred_school: 'School',
+  relationship_goals: 'Goal',
+  sport: 'Sport',
+  hobby: 'Hobby',
+  family_preferences: 'Family',
+};
+
+function openMatchReportModal() {
+  const members = users.filter((u) => Number(u.access) !== 1);
+
+  if (!members.length) {
+    toast('No user profiles available.');
+    return;
+  }
+
+  const userOptions = members.map((u) => `${u.id} · ${u.name}`);
+  const selectedUser = userOptions.find((o) => o.startsWith(`${state.matchReport.userId} ·`));
+
+  const years = [...new Set([
+    String(new Date().getFullYear()),
+    ...interests.map((i) => String(i.updatedDate || '').slice(0, 4)).filter(Boolean)
+  ])].sort((a, b) => Number(b) - Number(a));
+
+  openModal(`
+    <h3>Generate Match Compatibility Report</h3>
+    <p class="mut">Choose a user and, optionally, when the matched profiles last updated their interests.</p>
+
+    ${selectField('User', 'matchReportUser', userOptions, selectedUser)}
+
+    <div class="g2">
+      ${selectField('Year', 'matchReportYear', ['All', ...years], state.matchReport.year || 'All')}
+      ${selectField('Month', 'matchReportMonth', ['All', ...Array.from({ length: 12 }, (_, i) => i + 1)], state.matchReport.month || 'All')}
+    </div>
+
+    <div class="acts">
+      <button class="ghost" onclick="closeModal()">Cancel</button>
+      <button class="cta" onclick="confirmGenerateReport()">Generate</button>
+    </div>
+  `);
+}
+
+async function confirmMatchReport() {
+  const userId = Number.parseInt(valueOf('matchReportUser'), 10);
+  const year = valueOf('matchReportYear');
+  const month = valueOf('matchReportMonth');
+
+  if (!Number.isInteger(userId)) {
+    toast('Please select a user.');
+    return;
+  }
+
+  if (month !== 'All' && year === 'All') {
+    toast('Select a year to filter by month.');
+    return;
+  }
+
+  const params = new URLSearchParams();
+  if (year !== 'All') params.set('year', year);
+  if (month !== 'All') params.set('month', month);
+  const query = params.toString() ? `?${params}` : '';
+
+  try {
+    const result = await apiRequest(`/admin/matches/${userId}${query}`);
+
+    state.matchReport = {
+      userId,
+      year: year === 'All' ? '' : year,
+      month: month === 'All' ? '' : month,
+      matches: result.matches || [],
+    };
+    state.reportGenerated.matches = true;
+
+    closeModal();
+    render();
+  } catch (error) {
+    console.error('Failed to generate match report:', error);
+    toast(error.message || 'Unable to generate match report.');
+  }
+}
+
+function renderMatchReport() {
+  const { userId, year, month, matches } = state.matchReport;
+
+  const period = year
+    ? (month ? `${year}-${String(month).padStart(2, '0')}` : year)
+    : 'All dates';
+
+  const average = matches.length
+    ? matches.reduce((sum, m) => sum + Number(m.compatibilityScore || 0), 0) / matches.length
+    : 0;
+
+  const rows = matches.map((m, index) => {
+    const traits = (m.matched_fields || [])
+      .filter((field) => MATCH_FIELD_LABELS[field])
+      .map((field) => MATCH_FIELD_LABELS[field])
+      .join(', ') || '—';
+
+    return `
+      <tr style="--i:${index}">
+        <td>${index + 1}</td>
+        <td>${escapeHtml(m.id)}</td>
+        <td>${escapeHtml(m.name)}</td>
+        <td><b>${Number(m.compatibilityScore).toFixed(2)}%</b></td>
+        <td>${m.compatibilityPoints}/9</td>
+        <td class="truncate" title="${escapeHtml(traits)}">${escapeHtml(traits)}</td>
+        <td>${escapeHtml(m.updatedDate || '—')}</td>
+      </tr>`;
+  }).join('');
+
+  return `
+    <div class="card">
+      <b>Matches for #${escapeHtml(userId)} · ${escapeHtml(nameOf(userId))}</b>
+      <div class="mut">
+        Interests last updated: ${escapeHtml(period)} ·
+        ${matches.length} match(es) · average score ${average.toFixed(2)}%
+      </div>
+    </div>
+
+    <div class="tw">
+      <table>
+        <thead>
+          <tr>
+            <th>Rank</th><th>User ID</th><th>Name</th><th>Score</th>
+            <th>Points</th><th>Matching traits</th><th>Interests Updated</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${rows || '<tr><td colspan="7" class="mut">No matches found for this user and period.</td></tr>'}
+        </tbody>
+      </table>
+    </div>`;
+}
+
 function renderReports() {
   const reportTabs = [
     ['monthly', 'Monthly Premium Subscriptions'],
     ['incidents', 'Profile Incidents'],
+    ['matches', 'Match Compatibility'],
   ];
 
   const tabButtons = reportTabs.map(([key, title]) => `
@@ -2029,19 +2272,6 @@ function renderReports() {
     </button>
   `).join('');
 
-  const hasGenerated = state.reportGenerated[state.reportTab];
-
-  const content = hasGenerated
-    ? (state.reportTab === 'monthly'
-        ? renderMonthlyReport()
-        : renderIncidentsReport())
-    : `
-      <div class="empty">
-        <div class="big">📊</div>
-        <p>Click Generate Report to view ${state.reportTab === 'monthly' ? 'monthly premium' : 'incident'} records.</p>
-      </div>
-    `;
-
   return `
     <div class="head">
       <h2>Reports</h2>
@@ -2049,11 +2279,32 @@ function renderReports() {
     </div>
 
     <div class="tabs">${tabButtons}</div>
-    ${content}
+    ${renderReportContent()}
   `;
 }
 
+function renderReportContent() {
+  if (!state.reportGenerated[state.reportTab]) {
+    const labels = {
+      monthly: 'monthly premium',
+      incidents: 'incident',
+      matches: 'match compatibility',
+    };
+
+    return `
+      <div class="empty">
+        <div class="big">📊</div>
+        <p>Click Generate Report to view ${labels[state.reportTab]} records.</p>
+      </div>`;
+  }
+
+  if (state.reportTab === 'monthly') return renderMonthlyReport();
+  if (state.reportTab === 'incidents') return renderIncidentsReport();
+  return renderMatchReport();
+}
+
 function generateReport() {
+  if (state.reportTab === 'matches') { openMatchReportModal(); return; }
   if (state.reportTab === 'monthly') {
     openModal(`
       <h3>Generate Monthly Premium Report</h3>
@@ -2097,6 +2348,7 @@ function generateReport() {
 }
 
 function confirmGenerateReport() {
+  if (state.reportTab === 'matches') { confirmMatchReport(); return; }
   if (state.reportTab === 'monthly') {
     const month = valueOf('selectedReportMonth');
 
