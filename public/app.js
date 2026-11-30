@@ -137,6 +137,9 @@ const state = {
   adminSearch: {},         // { tabName: 'search text' }
   adminPage: {},           // { tabName: 1 }
   matchReport: { userId: '', year: '', month: '', matches: [] },
+  adminSort: {},        // { tabName: { key, dir } }
+  adminSelected: {},    // { tabName: [ids] }
+  matchFilters: { school: '', goal: '', minAge: '', maxAge: '' },
 };
 
 const ADMIN_PAGE_SIZE = 10;
@@ -466,6 +469,26 @@ function togglePasswordVisibility(inputId, button) {
   button.classList.toggle('visible', showPassword);
 }
 
+function passesPremiumFilters(match) {
+  const f = state.matchFilters;
+  const age = Number(TODAY.slice(0, 4)) - Number(match.birthYear); // from birth year only
+
+  return (!f.school || match.school === f.school)
+    && (!f.goal || match.goal === f.goal)
+    && (!f.minAge || age >= Number(f.minAge))
+    && (!f.maxAge || age <= Number(f.maxAge));
+}
+
+function setMatchFilter(key, value) {
+  state.matchFilters[key] = value;
+  render();
+}
+
+function clearMatchFilters() {
+  state.matchFilters = { school: '', goal: '', minAge: '', maxAge: '' };
+  render();
+}
+
 
 // ============================================================
 // 4. RENDERING SHELL
@@ -601,6 +624,8 @@ async function logOut() {
   replaceArray(tickets, []);
   replaceArray(availableMatches, []);
   replaceArray(allAvailableMatches, []);
+  state.matchFilters = { school: '', goal: '', minAge: '', maxAge: '' };
+  state.adminSelected = {};
 
   render();
 }
@@ -875,6 +900,58 @@ function isMatchingField(field, match) {
   return matchedFields.includes(field);
 }
 
+const MATCH_CRITERIA = [
+  { field: 'preferred_school',   label: 'Preferred schools',  points: 3 },
+  { field: 'relationship_goals', label: 'Relationship goal',  points: 3 },
+  { field: 'sport',              label: 'Main sport',         points: 1 },
+  { field: 'hobby',              label: 'Main hobby',         points: 1 },
+  { field: 'family_preferences', label: 'Family preferences', points: 1 },
+];
+
+function renderMatchExplanation(match) {
+  if (match.compatibilityPoints === undefined) return '';
+
+  const me = state.user;
+  const matched = match.matched_fields || [];
+
+  const values = {
+    relationship_goals: [me.goal, match.goal],
+    sport: [me.sport, match.sport],
+    hobby: [me.hobby, match.hobby],
+    family_preferences: [me.family, match.family],
+  };
+
+  const describe = (field, hit) => {
+    if (field === 'preferred_school') {
+      return hit ? `${me.school} ↔ ${match.school}` : 'Not a mutual preference';
+    }
+    const [mine, theirs] = values[field];
+    return hit ? `Both: ${mine}` : `You: ${mine} · They: ${theirs}`;
+  };
+
+  const rows = MATCH_CRITERIA.map((c) => {
+    const hit = matched.includes(c.field);
+
+    return `
+      <li class="why ${hit ? 'hit' : ''}">
+        <span class="why-icon">${hit ? '✓' : '–'}</span>
+        <div class="grow">
+          <b>${c.label}</b>
+          <div class="mut">${escapeHtml(describe(c.field, hit))}</div>
+        </div>
+        <b>${hit ? c.points : 0}/${c.points}</b>
+      </li>`;
+  }).join('');
+
+  return `
+    <div class="card">
+      <h3 style="margin:0 0 4px">Why you matched</h3>
+      <div class="mut">${match.compatibilityPoints}/9 points · ${Number(match.compatibilityScore).toFixed(2)}% compatible</div>
+      <ul class="why-list">${rows}</ul>
+      <div class="mut" style="font-size:12px">Sexual orientation only decides who is eligible, so it adds no points.</div>
+    </div>`;
+}
+
 function openProfileModal(userId) {
   const user =
     availableMatches.find((u) => Number(u.id) === Number(userId)) ||
@@ -887,6 +964,7 @@ function openProfileModal(userId) {
 
   openModal(`
     ${renderProfileCard(user, false, user.matched_fields || [])}
+    ${renderMatchExplanation(user)}
     <div class="acts" style="padding:0 18px 18px">
       <button class="ghost" onclick="closeModal()">Close</button>
     </div>
@@ -1171,10 +1249,39 @@ function renderMatches() {
     .map((y) => `<option ${String(y) === String(state.matchYearFilter) ? 'selected' : ''}>${y}</option>`)
     .join('');
 
+  // Premium-only filters
+  const f = state.matchFilters;
+  const schoolOptions = [...new Set(state.matches.map((m) => m.school).filter(Boolean))].sort()
+    .map((s) => `<option ${f.school === s ? 'selected' : ''}>${escapeHtml(s)}</option>`).join('');
+  const goalOptions = GOALS
+    .map((g) => `<option ${f.goal === g ? 'selected' : ''}>${escapeHtml(g)}</option>`).join('');
+
+  const premiumFilters = me.isPremium ? `
+    <div class="fil" style="padding-top:0">
+      <select onchange="setMatchFilter('school', this.value)">
+        <option value="">School: all</option>${schoolOptions}
+      </select>
+      <select onchange="setMatchFilter('goal', this.value)">
+        <option value="">Goal: all</option>${goalOptions}
+      </select>
+      <input type="number" min="18" max="99" placeholder="Min age" style="width:110px"
+            value="${escapeHtml(f.minAge)}" onchange="setMatchFilter('minAge', this.value)">
+      <input type="number" min="18" max="99" placeholder="Max age" style="width:110px"
+            value="${escapeHtml(f.maxAge)}" onchange="setMatchFilter('maxAge', this.value)">
+      <button class="ghost sm" onclick="clearMatchFilters()">Clear</button>
+    </div>` : `
+    <div class="card pr">
+      <div>
+        <b>🔒 Premium filters</b>
+        <div class="mut">Filter your matches by school, relationship goal and age range.</div>
+      </div>
+      <button class="cta" onclick="goTo('premium')">Go Premium</button>
+    </div>`;
+
   // Basic accounts only see the top few. Rank always uses the full list.
   const filteredMatches = state.matches.filter((m) =>
-    !state.matchYearFilter ||
-    m.updatedDate?.startsWith(state.matchYearFilter)
+    (!state.matchYearFilter || m.updatedDate?.startsWith(state.matchYearFilter)) &&
+    (!me.isPremium || passesPremiumFilters(m))
   );
 
   const limit = me.isPremium
@@ -1204,9 +1311,9 @@ function renderMatches() {
         <option value="">Filter by last time updated</option>
         ${yearOptions}
       </select>
-      <span class="mut" style="align-self:center"></span>
     </div>
-    ${rows || '<div class="empty">No matches for this year.</div>'}
+    ${premiumFilters}
+    ${rows || '<div class="empty">No matches for these filters.</div>'}
     ${upsell}`;
 }
 
@@ -1533,6 +1640,7 @@ function renderPremium() {
         <li>View more than the three Basic matches</li>
         <li>Access all eligible compatibility matches</li>
         <li>Lifetime Premium status</li>
+        <li>Filter matches by school, goal and age</li>
       </ul>
       <b>Secured payment</b>
       <div class="pay">${methodButtons}</div>
@@ -1737,6 +1845,7 @@ function renderAdmin() {
     </div>
 
     ${renderAdminStats()}
+    ${renderAdminCharts()}
 
     <div class="tabs">${tabButtons}</div>
     ${content}
@@ -1869,6 +1978,7 @@ function setAdminSearch(tabName, value) {
   state.adminSearch[tabName] = value;
   state.adminPage[tabName] = 1;
   refreshAdminResults(tabName);
+  state.adminSelected[tabName] = [];
 }
 
 function setAdminPage(tabName, page) {
@@ -1878,6 +1988,7 @@ function setAdminPage(tabName, page) {
 
 function setAdminFilter(tabName, key, value) {
   state.adminFilters[tabName] = { ...(state.adminFilters[tabName] || {}), [key]: value };
+  state.adminSelected[tabName] = [];
   render();
 }
 
@@ -1940,6 +2051,382 @@ function viewRecord(tabName, id) {
       <button class="ghost" onclick="closeModal()">Close</button>
     </div>
   `);
+}
+
+// ---------- Sorting ----------
+function sortValue(row, column) {
+  if (column.key === 'access' || column.key === 'isPremium') return Number(row[column.key]) || 0;
+  return row[column.key];
+}
+
+// Rows after filters + search + sort (before pagination)
+function getAdminRows(tabName) {
+  const table = ADMIN_TABLES[tabName];
+  const activeFilters = state.adminFilters[tabName] || {};
+  const query = (state.adminSearch[tabName] || '').trim().toLowerCase();
+  const columnFor = (key) => table.columns.find((c) => c.key === key);
+
+  const rows = table.data.filter((row) => {
+    const passesFilters = table.filters.every((key) =>
+      !activeFilters[key] || cellValue(row, columnFor(key)) === activeFilters[key]
+    );
+
+    if (!passesFilters) return false;
+    if (!query) return true;
+
+    return table.columns.some((column) =>
+      String(cellValue(row, column)).toLowerCase().includes(query)
+    );
+  });
+
+  const sort = state.adminSort[tabName];
+  const sortColumn = sort && columnFor(sort.key);
+
+  if (sortColumn) {
+    const direction = sort.dir === 'desc' ? -1 : 1;
+    const isEmpty = (v) => v === null || v === undefined || v === '';
+
+    rows.sort((x, y) => {
+      const a = sortValue(x, sortColumn);
+      const b = sortValue(y, sortColumn);
+
+      // Empty values always go last
+      if (isEmpty(a) || isEmpty(b)) return isEmpty(a) === isEmpty(b) ? 0 : isEmpty(a) ? 1 : -1;
+      if (typeof a === 'number' && typeof b === 'number') return (a - b) * direction;
+
+      return String(a).localeCompare(String(b), undefined, { numeric: true, sensitivity: 'base' }) * direction;
+    });
+  }
+
+  return rows;
+}
+
+// Click cycle: ascending, descending, off
+function setAdminSort(tabName, key) {
+  const current = state.adminSort[tabName];
+
+  if (!current || current.key !== key) state.adminSort[tabName] = { key, dir: 'asc' };
+  else if (current.dir === 'asc') state.adminSort[tabName] = { key, dir: 'desc' };
+  else delete state.adminSort[tabName];
+
+  state.adminPage[tabName] = 1;
+  refreshAdminResults(tabName);
+}
+
+// ---------- Paging + selection helpers ----------
+function getAdminPageRows(tabName) {
+  const rows = getAdminRows(tabName);
+  const totalPages = Math.max(1, Math.ceil(rows.length / ADMIN_PAGE_SIZE));
+  const page = Math.min(Math.max(1, state.adminPage[tabName] || 1), totalPages);
+  state.adminPage[tabName] = page;
+
+  const start = (page - 1) * ADMIN_PAGE_SIZE;
+  return { rows, pageRows: rows.slice(start, start + ADMIN_PAGE_SIZE), page, totalPages, start };
+}
+
+// Selected ids that still exist in the table
+function selectedIds(tabName) {
+  const present = new Set(ADMIN_TABLES[tabName].data.map((r) => Number(r.id)));
+  return (state.adminSelected[tabName] || []).filter((id) => present.has(id));
+}
+
+// Table body + pager (rendered separately so typing in search keeps focus)
+function renderAdminResults(tabName) {
+  const table = ADMIN_TABLES[tabName];
+  const { rows, pageRows, page, totalPages, start } = getAdminPageRows(tabName);
+  const selected = selectedIds(tabName);
+  const sort = state.adminSort[tabName];
+  const allChecked = pageRows.length > 0 && pageRows.every((r) => selected.includes(Number(r.id)));
+
+  const headerCells = table.columns.map((c) => {
+    const arrow = sort?.key === c.key ? (sort.dir === 'asc' ? ' ▲' : ' ▼') : '';
+    return `<th class="sortable" onclick="setAdminSort('${tabName}', '${c.key}')">${c.label}${arrow}</th>`;
+  }).join('');
+
+  const bodyRows = pageRows.map((row, index) => {
+    const cells = table.columns.map((column) => {
+      const value = cellValue(row, column);
+
+      return column.badge
+        ? `<td><span class="badge ${statusClass(value)}">${escapeHtml(value)}</span></td>`
+        : `<td class="${column.key === 'reason' ? 'truncate' : ''}" title="${escapeHtml(value)}">${escapeHtml(value)}</td>`;
+    }).join('');
+
+    return `
+      <tr style="--i:${index}">
+        <td><input type="checkbox" class="row-check"
+              ${selected.includes(Number(row.id)) ? 'checked' : ''}
+              onchange="toggleRowSelect('${tabName}', ${row.id}, this.checked)"
+              aria-label="Select row ${row.id}"></td>
+        ${cells}
+        <td>
+          <button class="ghost sm" onclick="viewRecord('${tabName}', ${row.id})">View</button>
+          <button class="ghost sm" onclick="openEditModal('${tabName}', ${row.id})">Edit</button>
+          <button class="ghost sm bad" onclick="confirmDelete('${tabName}', ${row.id})">Delete</button>
+        </td>
+      </tr>`;
+  }).join('');
+
+  const shownFrom = rows.length ? start + 1 : 0;
+  const shownTo = start + pageRows.length;
+
+  return `
+    <div id="bulkBar">${renderBulkBar(tabName)}</div>
+    <div class="tw">
+      <table>
+        <thead>
+          <tr>
+            <th><input type="checkbox" id="selectAllBox" ${allChecked ? 'checked' : ''}
+                  onchange="toggleSelectAll('${tabName}', this.checked)"
+                  aria-label="Select all rows on this page"></th>
+            ${headerCells}
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          ${bodyRows || `<tr><td colspan="${table.columns.length + 2}" class="mut">No records match.</td></tr>`}
+        </tbody>
+      </table>
+    </div>
+    <div class="pager">
+      <span class="mut">Showing ${shownFrom}–${shownTo} of ${rows.length}</span>
+      <div class="btns">
+        <button class="ghost sm" ${page <= 1 ? 'disabled' : ''}
+                onclick="setAdminPage('${tabName}', ${page - 1})">← Prev</button>
+        <span class="mut">Page ${page} of ${totalPages}</span>
+        <button class="ghost sm" ${page >= totalPages ? 'disabled' : ''}
+                onclick="setAdminPage('${tabName}', ${page + 1})">Next →</button>
+      </div>
+    </div>`;
+}
+
+// ---------- Bulk actions ----------
+const BULK_STATUS = {
+  profiles: { label: 'Account status', options: ['Active', 'Inactive', 'On-hold', 'Banned'] },
+  tickets:  { label: 'Ticket status',  options: ['Open', 'Pending', 'Resolved'] },
+  finances: { label: 'Payment status', options: ['Paid', 'Pending', 'Failed', 'Refunded'] },
+};
+
+function renderBulkBar(tabName) {
+  const count = selectedIds(tabName).length;
+  if (!count) return '';
+
+  const config = BULK_STATUS[tabName];
+  const statusControls = config ? `
+    <select id="bulkStatus" aria-label="${config.label}">
+      ${config.options.map((o) => `<option>${escapeHtml(o)}</option>`).join('')}
+    </select>
+    <button class="ghost sm" onclick="confirmBulkStatus('${tabName}')">Apply status</button>` : '';
+
+  return `
+    <div class="bulk">
+      <b>${count} selected</b>
+      ${statusControls}
+      <button class="ghost sm bad" onclick="confirmBulkDelete('${tabName}')">Delete selected</button>
+      <button class="ghost sm" onclick="clearSelection('${tabName}')">Clear</button>
+    </div>`;
+}
+
+// Updates the bar and header checkbox without redrawing the table
+function updateBulkBar(tabName) {
+  const bar = document.getElementById('bulkBar');
+  const previousStatus = document.getElementById('bulkStatus')?.value;
+
+  if (bar) {
+    bar.innerHTML = renderBulkBar(tabName);
+    const select = document.getElementById('bulkStatus');
+    if (select && previousStatus) select.value = previousStatus;
+  }
+
+  const box = document.getElementById('selectAllBox');
+  if (box) {
+    const selected = selectedIds(tabName);
+    const pageIds = getAdminPageRows(tabName).pageRows.map((r) => Number(r.id));
+    box.checked = pageIds.length > 0 && pageIds.every((id) => selected.includes(id));
+  }
+}
+
+function toggleRowSelect(tabName, id, checked) {
+  const current = new Set(selectedIds(tabName));
+  if (checked) current.add(Number(id)); else current.delete(Number(id));
+  state.adminSelected[tabName] = [...current];
+  updateBulkBar(tabName);
+}
+
+function toggleSelectAll(tabName, checked) {
+  const pageIds = getAdminPageRows(tabName).pageRows.map((r) => Number(r.id));
+  const current = new Set(selectedIds(tabName));
+  pageIds.forEach((id) => (checked ? current.add(id) : current.delete(id)));
+  state.adminSelected[tabName] = [...current];
+
+  document.querySelectorAll('#adminResults .row-check').forEach((box) => { box.checked = checked; });
+  updateBulkBar(tabName);
+}
+
+function clearSelection(tabName) {
+  state.adminSelected[tabName] = [];
+  document.querySelectorAll('#adminResults .row-check').forEach((box) => { box.checked = false; });
+  updateBulkBar(tabName);
+}
+
+// Re-sends each record with its existing values plus the new status,
+// so the existing PUT routes (and their validation) are reused as-is.
+function bulkStatusPayload(tabName, record, status) {
+  if (tabName === 'profiles') {
+    return {
+      name: record.name,
+      accountStatus: status,
+      access: Number(record.access) === 1 ? 1 : 0,
+      isPremium: Number(record.isPremium) === 1
+    };
+  }
+
+  if (tabName === 'tickets') {
+    return { status, action: record.action || '', reason: record.reason };
+  }
+
+  return { amount: record.amount, status, method: record.method }; // finances
+}
+
+function confirmBulkStatus(tabName) {
+  const status = valueOf('bulkStatus');
+  const count = selectedIds(tabName).length;
+  const note = tabName === 'tickets' && status === 'Resolved'
+    ? 'Reporters will be notified.'
+    : 'This updates every selected record.';
+
+  openModal(`
+    <h3>Set ${count} record(s) to ${escapeHtml(status)}?</h3>
+    <p class="mut">${note}</p>
+    <div class="acts">
+      <button class="ghost" onclick="closeModal()">Cancel</button>
+      <button class="cta" onclick="runBulkStatus('${tabName}', '${status}')">Apply</button>
+    </div>`);
+}
+
+function confirmBulkDelete(tabName) {
+  const count = selectedIds(tabName).length;
+
+  openModal(`
+    <h3>Delete ${count} record(s)?</h3>
+    <p class="mut">This cannot be undone.${tabName === 'profiles' ? ' Profiles are deleted together with their tickets, payments and interests.' : ''}</p>
+    <div class="acts">
+      <button class="ghost" onclick="closeModal()">Cancel</button>
+      <button class="cta" onclick="runBulkDelete('${tabName}')">Delete</button>
+    </div>`);
+}
+
+function runBulkStatus(tabName, status) {
+  return runBulk(tabName, (id, record) =>
+    apiRequest(`/admin/${tabName}/${id}`, 'PUT', bulkStatusPayload(tabName, record, status)));
+}
+
+function runBulkDelete(tabName) {
+  return runBulk(tabName, (id) => apiRequest(`/admin/${tabName}/${id}`, 'DELETE'));
+}
+
+// One request per record; failures are counted instead of stopping the batch.
+// An admin's own profile is always skipped.
+async function runBulk(tabName, makeRequest) {
+  const table = ADMIN_TABLES[tabName];
+  const ids = selectedIds(tabName);
+  let done = 0;
+  let skipped = 0;
+
+  for (const id of ids) {
+    const record = table.data.find((r) => Number(r.id) === id);
+
+    if (!record || (tabName === 'profiles' && id === Number(state.user.id))) {
+      skipped++;
+      continue;
+    }
+
+    try {
+      await makeRequest(id, record);
+      done++;
+    } catch (error) {
+      console.error(`Bulk action failed for ${tabName} #${id}:`, error);
+      skipped++;
+    }
+  }
+
+  state.adminSelected[tabName] = [];
+  closeModal();
+  await loadAdminData();
+
+  toast(skipped
+    ? `${done} updated, ${skipped} skipped (your own account or errors).`
+    : `${done} record(s) updated.`);
+}
+
+function countBy(list, getKey) {
+  const counts = {};
+  list.forEach((item) => {
+    const key = getKey(item);
+    counts[key] = (counts[key] || 0) + 1;
+  });
+  return Object.entries(counts).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+}
+
+function renderBarList(entries) {
+  if (!entries.length) return '<div class="mut">No data yet.</div>';
+
+  const peak = Math.max(...entries.map(([, n]) => n), 1);
+
+  return entries.map(([label, n]) => `
+    <div class="hbar">
+      <span class="hl" title="${escapeHtml(label)}">${escapeHtml(label)}</span>
+      <div class="bar" style="--w:${((n / peak) * 100).toFixed(1)}%"><i></i></div>
+      <b>${n}</b>
+    </div>`).join('');
+}
+
+function renderAdminCharts() {
+  const members = users.filter((u) => Number(u.access) !== 1);
+
+  // Paid revenue for the last 6 months
+  const [year, month] = TODAY.split('-').map(Number);
+  const months = Array.from({ length: 6 }, (_, i) => {
+    const d = new Date(year, month - 1 - (5 - i), 1);
+    return {
+      key: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`,
+      label: d.toLocaleString('en-PH', { month: 'short' }),
+      total: 0
+    };
+  });
+
+  payments.filter((p) => p.status === 'Paid').forEach((p) => {
+    const slot = months.find((m) => m.key === String(p.date || '').slice(0, 7));
+    if (slot) slot.total += Number(p.amount || 0);
+  });
+
+  const peak = Math.max(...months.map((m) => m.total), 1);
+
+  const columns = months.map((m) => `
+    <div class="col" title="${m.label}: ₱${m.total.toLocaleString('en-PH')}">
+      <span class="cv">₱${m.total.toLocaleString('en-PH')}</span>
+      <div class="cplot"><div class="cbar" style="--h:${((m.total / peak) * 100).toFixed(1)}%"></div></div>
+      <span class="cl">${m.label}</span>
+    </div>`).join('');
+
+  const bySchool = countBy(members, (u) => u.school || 'Not specified').slice(0, 6);
+  const byCategory = countBy(tickets, (t) => t.category || 'Other');
+
+  return `
+    <div class="charts">
+      <div class="chart">
+        <h4>Revenue, last 6 months</h4>
+        <div class="cols">${columns}</div>
+      </div>
+      <div class="chart">
+        <h4>Users by school</h4>
+        ${renderBarList(bySchool)}
+      </div>
+      <div class="chart">
+        <h4>Tickets by category</h4>
+        ${renderBarList(byCategory)}
+      </div>
+    </div>`;
 }
 
 // Dropdown choices for a field in the Update form (null = plain text box)

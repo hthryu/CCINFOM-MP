@@ -1,18 +1,6 @@
 import { getMatchesForUser, MatchError } from '../matchEngine.js';
 
-// GET AVAILABLE MATCHES WITH WEIGHTED COMPATIBILITY
-//
-// Eligibility (SQL WHERE): other active, non-admin adults whose orientation
-// and gender are mutually compatible with the current user's.
-//
-// Score (out of 9 points, returned as a percentage):
-//   3  preferred schools match both ways
-//   3  same relationship goal
-//   1  same sport
-//   1  same hobby
-//   1  same family preference
-//
-// Optional ?year=YYYY keeps only interests last updated in that year.
+
 export default async function registerMatchesRoutes(fastify) {
 
     fastify.get('/api/matches', async (request, reply) => {
