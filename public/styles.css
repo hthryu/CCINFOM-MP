@@ -794,7 +794,7 @@ nav:empty {
 
 /* Horizontal scrolling wrapper for tables on narrow screens. */
 .tw {
-  overflow-x:auto;
+  overflow-x:visible;
   padding:0 18px 18px;
 }
 
@@ -1148,36 +1148,105 @@ tbody tr:hover {
   color: var(--pk);
 }
 
-/* Make the admin sidebar behave exactly like the user sidebar */
-.side {
-  height: 100dvh;
-  max-height: 100dvh;
-  overflow-x: hidden;
-  overflow-y: auto;
-  overscroll-behavior: none;
+/* ================= Responsive fixes ================= */
+
+/* Admin has no right column, so hide it */
+.app.admin .right { display: none; }
+
+/* Wide tables scroll inside their wrapper instead of stretching the page */
+.tw {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
 }
 
-/* Nothing inside the nav may spill out and add phantom scroll space */
-.side .nav,
-.side .nav svg {
-  overflow: hidden;
+/* Small robustness fixes for all sizes */
+.md { max-height: 90vh; max-height: 90dvh; }
+.toast { max-width: calc(100vw - 32px); text-align: center; }
+.item .grow b { overflow-wrap: anywhere; }
+.prof .row { flex-wrap: wrap; gap: 10px; }
+.prof .row .acts { margin-top: 0; }
+
+/* ---------- Tablet / compact desktop (<= 1050px) ---------- */
+@media (max-width: 1050px) {
+  /* Compact "Go Premium" button that fits the 76px sidebar */
+  .side > .cta {
+    margin: 6px 0 !important; /* overrides the inline style from render() */
+    padding: 8px 4px;
+    font-size: 11px;
+    line-height: 1.2;
+  }
 }
 
-.side .nav:hover svg {
-  transform: scale(1.08); /* no rotate, so it can't extend past the edge */
-}
+/* ---------- Phone (<= 700px) ---------- */
+@media (max-width: 700px) {
+  .app,
+  .app.admin {
+    display: block;
+    padding-bottom: calc(68px + env(safe-area-inset-bottom, 0px));
+  }
 
-/* Only the last pinned item takes the free space, and never creates extra height */
-.side .theme-row { margin-top: auto; }
-.side .chip-me   { margin-top: 0; }
-.side > :last-child { margin-bottom: 0; }
+  /* Bottom navigation bar (specific enough to beat the desktop rules) */
+  .app .side,
+  .app.admin .side {
+    position: fixed;
+    inset: auto 0 0 0;
+    height: auto;
+    max-height: none;
+    min-height: 0;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-around;
+    gap: 2px;
+    padding: 6px 6px calc(6px + env(safe-area-inset-bottom, 0px));
+    overflow: visible;
+    background: var(--bg);
+    border-right: 0;
+    border-top: 1px solid var(--bd);
+    z-index: 20;
+  }
 
-/* Sidebar must never be taller than the screen, in admin or user */
-.app.admin .side {
-  height: 100dvh;
-  min-height: 0;
-}
+  /* Hide the sidebar logo and Premium button (Premium is reachable from the page cards) */
+  .side > .logo,
+  .side > .cta { display: none; }
 
-.app.admin .right {
-  display: none;
+  /* Keep the hero logo on the login screen */
+  .hero .logo { display: flex; }
+
+  .side .nav {
+    flex: 1 1 0;
+    min-width: 0;
+    justify-content: center;
+    padding: 10px 0;
+  }
+  .side .theme-row {
+    flex: none;
+    margin: 0;
+    padding: 10px 6px;
+  }
+  .side .chip-me {
+    flex: none;
+    margin: 0;
+    padding: 6px;
+  }
+
+  /* Page content */
+  .head { padding: 12px 14px; flex-wrap: wrap; }
+  .head h2 { font-size: 18px; }
+  .card { margin: 12px; }
+  .card.pr { flex-wrap: wrap; }
+  .prof { padding: 0 14px 14px; }
+  .item { padding: 12px 14px; }
+  .fil { padding: 12px 14px; }
+  .fil select,
+  .fil input { flex: 1 1 140px; min-width: 0; }
+  .tw { padding: 0 14px 14px; }
+  .price { font-size: 36px; }
+  .kv { grid-template-columns: 100px 1fr; }
+
+  /* Modals */
+  .md { padding: 18px; border-radius: 18px; }
+  .md.wide { padding: 0; }
+
+  /* Login / sign up */
+  .panel { padding: 72px 20px 28px; }
 }

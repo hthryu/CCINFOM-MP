@@ -874,7 +874,7 @@ function renderProfileCard(user, isOwn, matchedFields = []) {
         ${escapeHtml(user.name)}
         <span class="badge ${user.isPremium ? 'pm' : ''}">${badgeText}</span>
       </h3>
-      <div class="mut">${metaLine(user)}</div>
+      <div class="mut">ID #${escapeHtml(user.id)} · ${metaLine(user)}</div>
       <div class="tags">${tags}</div>
     </div>`;
 }
@@ -1136,7 +1136,8 @@ function renderMatchRow(match, animationIndex, rank) {
       ${avatar(match)}
       <div class="grow">
         <b>${escapeHtml(match.name)}</b>
-        <span class="mut">${metaLine(match)}</span>
+        <span class="badge">ID #${escapeHtml(match.id)}</span>
+        <div class="mut">${metaLine(match)}</div>
         <div class="bar" style="--w:${score}%"><i></i></div>
       </div>
       <b>${score.toFixed(2)}%</b>
