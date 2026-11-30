@@ -1401,3 +1401,17 @@ input[type="checkbox"] { accent-color: var(--pk); width: 16px; height: 16px; cur
 
 .hint .hint-text { color: var(--mut); font-weight: 500; }
 .hint .hint-text b { color: var(--tx); font-weight: 700; }
+
+/* Custom dropdown arrow, moved left from the edge */
+.f select,
+.fil select,
+.bulk select {
+  appearance: none;
+  -webkit-appearance: none;
+  padding-right: 38px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%237a6b82' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 16px center;
+  background-size: 12px 8px;
+  cursor: pointer;
+}
