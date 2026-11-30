@@ -2,6 +2,27 @@
 
 Sulyap is a college dating management system that allows users to create profiles, manage their interests, discover compatible matches, submit reports, and access premium features. It also includes an administrator dashboard for managing user records, payments, tickets, and reports.
 
+## Features
+
+**Users**
+- Create an account, edit your profile, and update your interests.
+- Generate ranked compatibility matches by reporting year.
+- Click a match to view their profile card and a points breakdown of why you matched.
+- Orientation and gender compatibility is checked in both directions, including Non-binary users.
+- Report profiles by filing tickets, and track their status and action taken.
+- Buy Premium once for lifetime access.
+- Premium users see unlimited matches, a gold profile cover, and filters by school, relationship goal, and age range.
+- Switch between light and dark mode.
+- Works on desktop, tablet, and phone layouts.
+
+**Administrators**
+- Manage profiles, interests, finances, and tickets (view, edit, delete).
+- Search, filter, sort, and paginate every table.
+- Run bulk status updates and bulk deletes on selected records.
+- Dashboard summary cards for users, premium share, unresolved tickets, and revenue.
+- Dashboard charts for revenue, users by school, and tickets by category.
+- Reports for monthly premium subscriptions, profile incidents, and match compatibility for any user and date range.
+
 ## Prerequisites
 
 Before running the project, make sure you have installed:
