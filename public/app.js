@@ -1114,7 +1114,7 @@ function renderHome() {
     <div class="card pr">
       <div>
         <b>Basic shows ${BASIC_MATCH_LIMIT} matches.</b>
-        <div class="mut">Go Premium for unlimited matches.</div>
+        <div class="mut">Premium unlocks every match, plus filters by school, goal and age range.</div>
       </div>
       <button class="cta" onclick="goTo('premium')">Go Premium</button>
     </div>`;
@@ -1126,6 +1126,10 @@ function renderHome() {
       <h2 style="font-size:17px">Top matches</h2>
       <button class="cta" onclick="generateMatches()">Generate matches</button>
     </div>
+    ${topThree ? `
+      <div class="hint">
+        <span class="hint-text"><b>Tip:</b> Click a profile to view their profile card and see your matching analysis.</span>
+      </div>` : ''}
     ${matchRows}
     ${upsell}`;
 }
@@ -1269,14 +1273,7 @@ function renderMatches() {
       <input type="number" min="18" max="99" placeholder="Max age" style="width:110px"
             value="${escapeHtml(f.maxAge)}" onchange="setMatchFilter('maxAge', this.value)">
       <button class="ghost sm" onclick="clearMatchFilters()">Clear</button>
-    </div>` : `
-    <div class="card pr">
-      <div>
-        <b>🔒 Premium filters</b>
-        <div class="mut">Filter your matches by school, relationship goal and age range.</div>
-      </div>
-      <button class="cta" onclick="goTo('premium')">Go Premium</button>
-    </div>`;
+     </div>` : '';
 
   // Basic accounts only see the top few. Rank always uses the full list.
   const filteredMatches = state.matches.filter((m) =>
@@ -1299,7 +1296,7 @@ function renderMatches() {
     <div class="card pr">
       <div>
         <b>Want more than ${BASIC_MATCH_LIMIT}?</b>
-        <div class="mut">Premium unlocks every match.</div>
+        <div class="mut">Premium unlocks every match, plus filters by school, goal and age range.</div>
       </div>
       <button class="cta" onclick="goTo('premium')">Go Premium</button>
     </div>`;
@@ -1313,6 +1310,10 @@ function renderMatches() {
       </select>
     </div>
     ${premiumFilters}
+    ${rows ? `
+      <div class="hint">
+        <span class="hint-text"><b>Tip:</b> Click a profile to view their profile card and see your matching analysis.</span>
+      </div>` : ''}
     ${rows || '<div class="empty">No matches for these filters.</div>'}
     ${upsell}`;
 }

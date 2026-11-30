@@ -1368,3 +1368,36 @@ input[type="checkbox"] { accent-color: var(--pk); width: 16px; height: 16px; cur
 .hbar { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; font-size: 13px; }
 .hbar .hl { width: 92px; flex: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--mut); }
 .hbar .bar { flex: 1; max-width: none; margin: 0; }
+
+/* Hint banner above match lists */
+.hint {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 16px 18px 6px;
+  padding: 12px 16px;
+  border: 1px solid var(--bd);
+  border-left: 4px solid var(--pk);
+  border-radius: 14px;
+  background: linear-gradient(135deg, var(--s2), var(--s));
+  color: var(--tx);
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.hint .hint-icon {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--pk);
+  color: #fff;
+  font-size: 15px;
+  box-shadow: 0 4px 12px -4px var(--pk);
+}
+
+.hint .hint-text { color: var(--mut); font-weight: 500; }
+.hint .hint-text b { color: var(--tx); font-weight: 700; }
