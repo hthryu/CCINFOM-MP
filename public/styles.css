@@ -1411,7 +1411,7 @@ input[type="checkbox"] { accent-color: var(--pk); width: 16px; height: 16px; cur
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--pk) 15%, transparent);
 }
 
-* Status badges: soft tinted pills instead of bright pastel blocks */
+/* Status badges: soft tinted pills instead of bright pastel blocks */
 .badge.ok   { background:var(--ok-bg);   color:var(--ok-tx); }
 .badge.warn { background:var(--warn-bg); color:var(--warn-tx); }
 .badge.err  { background:var(--err-bg);  color:var(--bad); }
