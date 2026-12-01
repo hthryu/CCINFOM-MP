@@ -494,12 +494,18 @@ const NAV_ITEMS = [
 // Draws the whole screen. Call this again after any state change.
 function render() {
   if (!state.user) {
+    document.title = 'Sulyap';
     renderAuth();
     return;
   }
 
   const me = state.user;
   const isAdmin = me.access === 'Admin';
+  const pageTitles = {
+    home: 'Profile', matches: 'Matches', tickets: 'Tickets', finances: 'Finances',
+    premium: 'Premium', notifications: 'Alerts', admin: 'Dashboard', reports: 'Reports'
+  };
+  document.title = `${pageTitles[state.page] || 'Home'} · Sulyap`;
 
   // Admins see Profile, Dashboard, and Reports.
   // Regular users never see admin pages.
