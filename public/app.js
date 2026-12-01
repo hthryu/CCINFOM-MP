@@ -1,17 +1,3 @@
-// ============================================================
-// Sulyap front end
-//
-// Sections:
-//   1. Constants and mock data   (users, payments, tickets)
-//   2. App state
-//   3. Small helpers          
-//   4. Rendering shell           (sidebar + page switching)
-//   5. Auth                      (log in, sign up)
-//   6. Profile and matches
-//   7. Tickets, finances, premium
-//   8. Admin dashboard
-// ============================================================
-
 "use strict";
 
 // ============================================================

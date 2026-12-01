@@ -1,14 +1,3 @@
-/*
- * DOCUMENTATION
- * This stylesheet controls the visual appearance of the Sulyap dating website.
- * It defines the color theme, page layout, navigation, profile and content cards,
- * forms, buttons, animations, responsive behavior, and light/dark mode styling.
- * The original CSS declarations are preserved; only explanatory comments are added.
- */
-
-/* Sulyap styles. Colors live in :root at the top (--pk is the main pink). */
-
-/* Global design tokens: shared colors and browser display settings. */
 :root {
   --bg:#fff;
   --s:#fff6fa;
@@ -43,8 +32,7 @@
   --hero:linear-gradient(150deg,#ff3d84,#ff8fbd 60%,#ffc2da);
 }
 
-/* Automatically applies dark colors when the device uses dark mode,
-   unless the user has explicitly selected the light theme. */
+
 @media (prefers-color-scheme:dark) {
   :root:not([data-theme="light"]) {
     --bg:#0d0816;
@@ -54,11 +42,11 @@
     --mut:#bba6d3;
     --bd:#3d2a5e;
 
-    --pk:#ff74b0;          /* brighter pink so it pops on dark */
-    --pk2:#a98bff;         /* violet, so pink-to-violet gradients appear everywhere */
+    --pk:#ff74b0;        
+    --pk2:#a98bff;         
     --ok:#4ade80;
     --bad:#ff7a93;
-    --on-pk:#2a0f3f;       /* dark text on bright pink buttons */
+    --on-pk:#2a0f3f;
 
     --glow:rgba(255,116,176,.25);
     --shadow:0 12px 32px -14px rgba(0,0,0,.75);
@@ -125,7 +113,6 @@
   background-attachment:fixed;
 }
 
-/* Keeps anchor or in-page navigation from placing content beneath the safe area. */
 html {
   scroll-padding-top:env(safe-area-inset-top,0px);
 }
@@ -134,7 +121,6 @@ html {
   box-sizing:border-box;
 }
 
-/* Sets the default page typography, foreground color, and background. */
 body {
   margin:0;
   background:var(--bg);
@@ -147,7 +133,6 @@ button,input,select,textarea {
   color:inherit;
 }
 
-/* Main three-column layout: navigation, central content, and right sidebar. */
 .app {
   display:grid;
   grid-template-columns:250px minmax(0,800px) 320px;
@@ -156,7 +141,6 @@ button,input,select,textarea {
   height:auto;
 }
 
-/* Wider admin layout that uses the space normally reserved for the right sidebar. */
 .app.admin {
   grid-template-columns:250px minmax(0,1420px);
 }
@@ -167,7 +151,6 @@ button,input,select,textarea {
   width:100%;
 }
 
-/* Tablet and compact desktop layout. */
 @media (max-width:1050px) {
   .app,
   .app.admin {
@@ -186,7 +169,7 @@ button,input,select,textarea {
     justify-content:center;
   }
 }
-/* Left navigation panel; remains visible while the page scrolls. */
+
 .side {
   position: sticky;
   top: 0;
@@ -211,7 +194,6 @@ button,input,select,textarea {
   min-height: 0;
 }
 
-/* Shared layout and typography for the Sulyap brand logo. */
 .logo {
   display:flex;
   align-items:center;
@@ -232,7 +214,6 @@ button,input,select,textarea {
   color:var(--pk);
 }
 
-/* Navigation links, including hover and active states. */
 .nav {
   max-width: 100%;
   display:flex;
@@ -280,7 +261,6 @@ nav:empty {
   display: none;
 }
 
-/* Primary call-to-action button style. */
 .cta {
   border:0;
   border-radius:99px;
@@ -302,7 +282,6 @@ nav:empty {
   transform:scale(.97);
 }
 
-/* Secondary button style, with an optional warning/danger variant. */
 .ghost {
   border:1px solid var(--bd);
   background:var(--bg);
@@ -322,7 +301,6 @@ nav:empty {
   color:var(--bad);
 }
 
-/* Compact account/profile control positioned at the bottom of navigation. */
 .chip-me {
   margin-top:auto;
   display:flex;
@@ -340,7 +318,6 @@ nav:empty {
   background:var(--s2);
 }
 
-/* Circular user avatar; the .lg variant creates a larger profile avatar. */
 .av {
   width:42px;
   height:42px;
@@ -360,14 +337,12 @@ nav:empty {
   border:4px solid var(--bg);
 }
 
-/* Central content column and its dividing border. */
 .main {
   border-right:1px solid var(--bd);
   min-width:0;
   min-height:100vh;
 }
 
-/* Sticky header used at the top of the central content area. */
 .head {
   position:sticky;
   top:0;
@@ -388,7 +363,6 @@ nav:empty {
   font-weight:800;
 }
 
-/* Entry animation applied when a page or content view appears. */
 .view {
   animation:in .45s cubic-bezier(.2,.8,.2,1);
 }
@@ -404,12 +378,10 @@ nav:empty {
   }
 }
 
-/* General-purpose inner spacing utility. */
 .pad {
   padding:18px;
 }
 
-/* Decorative profile cover with an animated gradient. */
 .cover {
   height:130px;
   background:linear-gradient(120deg,#ff3d84,#ff9ec4,#ffd1e3,#ff3d84);
@@ -417,7 +389,6 @@ nav:empty {
   animation:flow 8s ease infinite;
 }
 
-/* Premium profiles get a gold cover instead of pink */
 .cover.gold {
   background: linear-gradient(120deg, #b8860b, #f5c542, #ffe9a0, #f5c542, #b8860b);
   background-size: 300% 300%;
@@ -429,7 +400,6 @@ nav:empty {
   }
 }
 
-/* Profile information area below the cover image. */
 .prof {
   padding:0 18px 18px;
   border-bottom:1px solid var(--bd);
@@ -452,12 +422,10 @@ nav:empty {
   flex-wrap:wrap;
 }
 
-/* Utility class for secondary or less prominent text. */
 .mut {
   color:var(--mut);
 }
 
-/* Flexible container for profile interest and attribute tags. */
 .tags {
   display:flex;
   flex-wrap:wrap;
@@ -474,7 +442,6 @@ nav:empty {
   font-weight:600;
 }
 
-/* Small status labels; modifiers represent premium, success, warning, and error states. */
 .badge {
   font-size:12px;
   font-weight:700;
@@ -504,7 +471,6 @@ nav:empty {
   color:var(--bad);
 }
 
-/* General content card, including premium-highlighted and profile variants. */
 .card {
   border:1px solid var(--bd);
   border-radius:18px;
@@ -530,7 +496,6 @@ nav:empty {
   box-shadow:var(--shadow), 0 0 24px var(--glow);
 }
 
-/* Centered placeholder shown when a list or section has no content. */
 .empty {
   text-align:center;
   padding:44px 20px;
@@ -549,7 +514,6 @@ nav:empty {
   }
 }
 
-/* Interactive list row with hover and entrance effects. */
 .item {
   display:flex;
   gap:12px;
@@ -571,7 +535,6 @@ nav:empty {
   min-width:0;
 }
 
-/* Small rank number displayed beside ranked list entries. */
 .rk {
   width:30px;
   font-weight:800;
@@ -580,7 +543,6 @@ nav:empty {
   text-align:center;
 }
 
-/* Progress bar track and animated fill. */
 .bar {
   height:8px;
   border-radius:9px;
@@ -605,7 +567,6 @@ nav:empty {
   }
 }
 
-/* Right-hand sidebar for supplementary content; hidden at narrower widths. */
 .right {
   padding:16px;
   position:sticky;
@@ -618,7 +579,6 @@ nav:empty {
   margin:0 0 14px;
 }
 
-/* Form field wrapper and label styling. */
 .f {
   display:block;
   margin-bottom:12px;
@@ -647,21 +607,18 @@ nav:empty {
   box-shadow:0 0 0 4px color-mix(in srgb,var(--pk) 18%,transparent);
 }
 
-/* Two-column form grid that collapses to one column on small screens. */
 .g2 {
   display:grid;
   grid-template-columns:1fr 1fr;
   gap:0 12px;
 }
 
-/* Authentication page layout, separating the promotional hero and form panel. */
 .auth {
   display:grid;
   grid-template-columns:1.1fr 1fr;
   min-height:100vh;
 }
 
-/* Colored introductory panel on login or registration screens. */
 .hero {
   position:relative;
   overflow:hidden;
@@ -729,7 +686,6 @@ nav:empty {
   padding:13px;
 }
 
-/* Text-style button used for secondary navigation actions. */
 .lnk {
   background:none;
   border:0;
@@ -739,7 +695,6 @@ nav:empty {
   padding:0;
 }
 
-/* Full-screen overlay behind modal dialogs. */
 .ov {
   position:fixed;
   inset:0;
@@ -758,7 +713,6 @@ nav:empty {
   }
 }
 
-/* Modal dialog container; .wide provides a wider layout. */
 .md {
   background:var(--bg);
   border-radius:22px;
@@ -788,7 +742,6 @@ nav:empty {
   font-weight:800;
 }
 
-/* Right-aligned action buttons within dialogs. */
 .acts {
   display:flex;
   gap:8px;
@@ -797,7 +750,6 @@ nav:empty {
   flex-wrap:wrap;
 }
 
-/* Temporary notification message displayed near the bottom of the screen. */
 .toast {
   position:fixed;
   left:50%;
@@ -826,7 +778,6 @@ nav:empty {
   }
 }
 
-/* Horizontally scrollable tab navigation and selected-tab indicator. */
 .tabs {
   display:flex;
   overflow-x:auto;
@@ -867,7 +818,6 @@ nav:empty {
   }
 }
 
-/* Flexible row of filter controls above tabular results. */
 .fil {
   display:flex;
   gap:8px;
@@ -880,13 +830,11 @@ nav:empty {
   padding:8px 12px;
 }
 
-/* Horizontal scrolling wrapper for tables on narrow screens. */
 .tw {
   overflow-x:visible;
   padding:0 18px 18px;
 }
 
-/* Shared table layout, typography, row separators, and hover behavior. */
 table {
   width:100%;
   border-collapse:collapse;
@@ -923,7 +871,6 @@ tbody tr:hover {
   margin-right:4px;
 }
 
-/* Two-column key/value layout for displaying profile or record details. */
 .kv {
   display:grid;
   grid-template-columns:130px 1fr;
@@ -936,7 +883,6 @@ tbody tr:hover {
   font-weight:600;
 }
 
-/* Payment-option selector and selected payment state. */
 .pay {
   display:flex;
   flex-wrap:wrap;
@@ -961,7 +907,6 @@ tbody tr:hover {
   transform:scale(1.05);
 }
 
-/* Prominent price display used in subscription or payment views. */
 .price {
   font-size:44px;
   font-weight:800;
@@ -969,7 +914,6 @@ tbody tr:hover {
   color:var(--pk);
 }
 
-/* Feature list with decorative heart markers. */
 .ft {
   list-style:none;
   padding:0;
@@ -986,7 +930,6 @@ tbody tr:hover {
   margin-right:10px;
 }
 
-/* Decorative confetti element and its upward animation. */
 .cf {
   position:fixed;
   top:100%;
@@ -1002,7 +945,6 @@ tbody tr:hover {
   }
 }
 
-/* Mobile layout: use bottom navigation and stack authentication content. */
 @media (max-width:700px) {
   .app {
     display:block;
@@ -1041,7 +983,6 @@ tbody tr:hover {
   }
 }
 
-/* Accessibility: disable motion effects when reduced motion is requested. */
 @media (prefers-reduced-motion:reduce) {
   * {
     animation:none!important;
@@ -1051,10 +992,6 @@ tbody tr:hover {
     width:var(--w);
   }
 }
-
-
-/* ---------- Light / dark mode switch ---------- */
-/* Styles the theme toggle control and its sliding knob. */
 
 .theme-row {
   display: flex;
@@ -1108,7 +1045,6 @@ tbody tr:hover {
   transform: translateX(20px);
 }
 
-/* On the log in screen the switch floats in the top-right corner */
 .panel {
   position: relative;
   display: grid;
@@ -1138,11 +1074,6 @@ tbody tr:hover {
   }
 }
 
-
-/* ---------- Wipe animation for the theme switch ---------- */
-/* Controls the stacking order of the browser's root view-transition layers. */
-/* The wipe itself is animated in toggleTheme() in app.js. */
-
 ::view-transition-old(root),
 ::view-transition-new(root) {
   animation: none;
@@ -1156,10 +1087,6 @@ tbody tr:hover {
 ::view-transition-new(root) {
   z-index: 2;
 }
-
-
-/* ---------- Sulyap logo (logo.png) ---------- */
-/* Sets logo image dimensions in the sidebar, hero panel, and responsive layouts. */
 
 .logo img {
   display: block;
@@ -1230,44 +1157,35 @@ tbody tr:hover {
   color: var(--pk);
 }
 
-/* ================= Responsive fixes ================= */
-
-/* Admin has no right column, so hide it */
 .app.admin .right { display: none; }
 
-/* Wide tables scroll inside their wrapper instead of stretching the page */
 .tw {
   overflow-x: auto;
   -webkit-overflow-scrolling: touch;
 }
 
-/* Small robustness fixes for all sizes */
+
 .md { max-height: 90vh; max-height: 90dvh; }
 .toast { max-width: calc(100vw - 32px); text-align: center; }
 .item .grow b { overflow-wrap: anywhere; }
 .prof .row { flex-wrap: wrap; gap: 10px; }
 .prof .row .acts { margin-top: 0; }
 
-/* ---------- Tablet / compact desktop (<= 1050px) ---------- */
 @media (max-width: 1050px) {
-  /* Compact "Go Premium" button that fits the 76px sidebar */
   .side > .cta {
-    margin: 6px 0 !important; /* overrides the inline style from render() */
+    margin: 6px 0 !important;
     padding: 8px 4px;
     font-size: 11px;
     line-height: 1.2;
   }
 }
 
-/* ---------- Phone (<= 700px) ---------- */
 @media (max-width: 700px) {
   .app,
   .app.admin {
     display: block;
     padding-bottom: calc(68px + env(safe-area-inset-bottom, 0px));
   }
-
-  /* Bottom navigation bar (specific enough to beat the desktop rules) */
   .app .side,
   .app.admin .side {
     position: fixed;
@@ -1287,11 +1205,9 @@ tbody tr:hover {
     z-index: 20;
   }
 
-  /* Hide the sidebar logo and Premium button (Premium is reachable from the page cards) */
   .side > .logo,
   .side > .cta { display: none; }
 
-  /* Keep the hero logo on the login screen */
   .hero .logo { display: flex; }
 
   .side .nav {
@@ -1311,7 +1227,6 @@ tbody tr:hover {
     padding: 6px;
   }
 
-  /* Page content */
   .head { padding: 12px 14px; flex-wrap: wrap; }
   .head h2 { font-size: 18px; }
   .card { margin: 12px; }
@@ -1325,23 +1240,19 @@ tbody tr:hover {
   .price { font-size: 36px; }
   .kv { grid-template-columns: 100px 1fr; }
 
-  /* Modals */
   .md { padding: 18px; border-radius: 18px; }
   .md.wide { padding: 0; }
 
-  /* Login / sign up */
   .panel { padding: 72px 20px 28px; }
 }
 
-/* Long text in table cells shows "..." and the full text appears on hover */
 td.truncate {
-  max-width: 220px; /* change to make cells wider or narrower */
+  max-width: 220px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-/* Dashboard summary cards */
 .stats {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
@@ -1362,7 +1273,6 @@ td.truncate {
 .stat-num   { font-size: 28px; font-weight: 800; letter-spacing: -1px; color: var(--pk); overflow-wrap: anywhere; }
 .stat-sub   { font-size: 12px; color: var(--mut); }
 
-/* Search box and pager */
 .fil input.search { flex: 1 1 220px; min-width: 0; }
 
 .pager {
@@ -1378,7 +1288,6 @@ td.truncate {
 
 .ghost:disabled { opacity: .45; cursor: not-allowed; }
 
-/* ---- Sortable headers, checkboxes, bulk bar ---- */
 th.sortable { cursor: pointer; user-select: none; }
 th.sortable:hover { color: var(--tx); }
 input[type="checkbox"] { accent-color: var(--pk); width: 16px; height: 16px; cursor: pointer; }
@@ -1400,7 +1309,6 @@ input[type="checkbox"] { accent-color: var(--pk); width: 16px; height: 16px; cur
   background: var(--bg);
 }
 
-/* ---- Match explanation ---- */
 .why-list { list-style: none; padding: 0; margin: 12px 0; }
 .why { display: flex; gap: 10px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--bd); }
 .why:last-child { border-bottom: 0; }
@@ -1414,7 +1322,6 @@ input[type="checkbox"] { accent-color: var(--pk); width: 16px; height: 16px; cur
 }
 .why.hit .why-icon { background: #d9f5e5; color: #176b3a; }
 
-/* ---- Dashboard charts ---- */
 .charts {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
@@ -1424,7 +1331,6 @@ input[type="checkbox"] { accent-color: var(--pk); width: 16px; height: 16px; cur
 .chart { border: 1px solid var(--bd); border-radius: 16px; padding: 14px 16px; background: var(--s); }
 .chart h4 { margin: 0 0 12px; font-size: 14px; font-weight: 800; }
 
-/* column chart */
 .cols { display: flex; align-items: stretch; gap: 8px; height: 170px; }
 .col { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 4px; }
 .cplot { flex: 1; width: 100%; min-height: 0; display: flex; align-items: flex-end; justify-content: center; }
@@ -1439,12 +1345,10 @@ input[type="checkbox"] { accent-color: var(--pk); width: 16px; height: 16px; cur
 @keyframes growY { from { transform: scaleY(0); } }
 .cv, .cl { font-size: 11px; color: var(--mut); white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 
-/* horizontal bar lists */
 .hbar { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; font-size: 13px; }
 .hbar .hl { width: 92px; flex: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--mut); }
 .hbar .bar { flex: 1; max-width: none; margin: 0; }
 
-/* Hint banner above match lists */
 .hint {
   display: flex;
   align-items: center;
@@ -1477,7 +1381,6 @@ input[type="checkbox"] { accent-color: var(--pk); width: 16px; height: 16px; cur
 .hint .hint-text { color: var(--mut); font-weight: 500; }
 .hint .hint-text b { color: var(--tx); font-weight: 700; }
 
-/* Custom dropdown arrow, moved left from the edge */
 .f select,
 .fil select,
 .bulk select {
@@ -1491,7 +1394,6 @@ input[type="checkbox"] { accent-color: var(--pk); width: 16px; height: 16px; cur
   cursor: pointer;
 }
 
-/* Formal "i" icon for informational banners */
 .hint-icon.info {
   font-family: Georgia, "Times New Roman", serif;
   font-style: italic;
@@ -1500,7 +1402,6 @@ input[type="checkbox"] { accent-color: var(--pk); width: 16px; height: 16px; cur
   line-height: 1;
 }
 
-/* Finances lives in the right column on desktop; the left nav item is for tablet/phone */
 @media (min-width: 1051px) {
   .side .nav.nav-finances { display: none; }
 }
@@ -1515,7 +1416,6 @@ input[type="checkbox"] { accent-color: var(--pk); width: 16px; height: 16px; cur
 .badge.warn { background:var(--warn-bg); color:var(--warn-tx); }
 .badge.err  { background:var(--err-bg);  color:var(--bad); }
 
-/* "Matching characteristic" tags and match-explanation icons */
 .tag.matching-characteristic {
   background:var(--hit-bg) !important;
   color:var(--hit-tx) !important;
@@ -1523,14 +1423,12 @@ input[type="checkbox"] { accent-color: var(--pk); width: 16px; height: 16px; cur
 }
 .why.hit .why-icon { background:var(--hit-bg); color:var(--hit-tx); }
 
-/* Theme switch, modal, overlay, cover and hero follow the palette */
 .theme-row .track { background:var(--track); }
 .ov  { background:var(--overlay); }
 .md  { background:var(--md-bg); border:1px solid var(--bd); box-shadow:var(--shadow), 0 0 40px -10px var(--glow); }
 .cover { background:var(--cover); background-size:300% 300%; }
 .hero  { background:var(--hero); }
 
-/* Gradient primary button with a glow */
 .cta {
   background:linear-gradient(135deg,var(--pk),var(--pk2));
   color:var(--on-pk);
@@ -1539,17 +1437,14 @@ input[type="checkbox"] { accent-color: var(--pk); width: 16px; height: 16px; cur
 .cta:hover { box-shadow:0 12px 28px -8px var(--pk); }
 .hint .hint-icon { color:var(--on-pk); }
 
-/* Active nav item gets a soft pill highlight */
 .nav.on { background:color-mix(in srgb,var(--pk) 14%,transparent); }
 
-/* Stat and chart cards match the main cards */
 .stat, .chart {
   background:linear-gradient(145deg,var(--s2),var(--s));
   box-shadow:var(--shadow);
 }
 .stat:hover, .chart:hover { border-color:var(--pk2); }
 
-/* Big numbers and prices use the brand gradient */
 .stat-num, .price {
   background:linear-gradient(90deg,var(--pk),var(--pk2));
   -webkit-background-clip:text;
@@ -1557,25 +1452,21 @@ input[type="checkbox"] { accent-color: var(--pk); width: 16px; height: 16px; cur
   color:transparent;
 }
 
-/* Row and table hovers tint toward the accent instead of flat grey */
 .item:hover, tbody tr:hover {
   background:color-mix(in srgb,var(--pk2) 10%,transparent);
 }
 
-/* Inputs: visible focus glow */
 .f input:focus, .f select:focus, .f textarea:focus {
   border-color:var(--pk);
   box-shadow:0 0 0 4px color-mix(in srgb,var(--pk) 22%,transparent);
 }
 
-/* Small details */
 ::selection { background:var(--pk); color:var(--on-pk); }
 * { scrollbar-width:thin; scrollbar-color:var(--bd) transparent; }
 *::-webkit-scrollbar { width:10px; height:10px; }
 *::-webkit-scrollbar-thumb { background:var(--bd); border-radius:10px; }
 *::-webkit-scrollbar-thumb:hover { background:var(--pk2); }
 
-/* Cards, stat boxes, chart boxes and hint banners become solid */
 .app.admin .card,
 .app.admin .stat,
 .app.admin .chart,
@@ -1583,14 +1474,12 @@ input[type="checkbox"] { accent-color: var(--pk); width: 16px; height: 16px; cur
   background: var(--s);
 }
 
-/* Keep the hover effect flat as well (no glow) */
 .app.admin .card:hover,
 .app.admin .stat:hover,
 .app.admin .chart:hover {
   box-shadow: var(--shadow);
 }
 
-/* Big numbers: solid pink instead of gradient text */
 .app.admin .stat-num,
 .app.admin .price {
   background: none;
@@ -1599,13 +1488,11 @@ input[type="checkbox"] { accent-color: var(--pk); width: 16px; height: 16px; cur
   color: var(--pk);
 }
 
-/* Column chart bars and horizontal bars: solid fill */
 .app.admin .cbar,
 .app.admin .bar i {
   background: var(--pk);
 }
 
-/* Page background: plain instead of the purple glows (dark mode only had these) */
 html body:has(.app.admin) {
   background: var(--bg);
 }

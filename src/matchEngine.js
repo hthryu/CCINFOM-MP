@@ -8,19 +8,7 @@ export class MatchError extends Error {
   }
 }
 
-// GET AVAILABLE MATCHES WITH WEIGHTED COMPATIBILITY
-//
-// Eligibility (SQL WHERE): other active, non-admin adults whose orientation
-// and gender are mutually compatible with the current user's.
-//
-// Score (out of 9 points, returned as a percentage):
-//   3  preferred schools match both ways
-//   3  same relationship goal
-//   1  same sport
-//   1  same hobby
-//   1  same family preference
-//
-// from / to are 'YYYY-MM-DD' strings; `to` is exclusive. Both optional.
+// Get available matches
 export async function getMatchesForUser(userId, { from = null, to = null } = {}) {
     const [currentUserRows] = await connection.execute(`
     SELECT p.user_id, p.school, p.birthyear, p.gender, p.access, p.account_status,

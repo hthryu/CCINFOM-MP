@@ -1,10 +1,3 @@
-// ============================================================================
-// Sulyap backend
-//
-// Fastify + MySQL API for the Sulyap campus dating app. The browser talks to
-// it through JSON endpoints under /api, with a cookie-based session.
-// ============================================================================
-
 import Fastify from 'fastify';
 import dotenv from 'dotenv';
 import fastifyStatic from '@fastify/static';
