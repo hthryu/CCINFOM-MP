@@ -1902,6 +1902,11 @@ function renderAdmin() {
     ${renderAdminCharts()}
 
     <div class="tabs">${tabButtons}</div>
+
+    <div class="hint">
+      <span class="hint-text"><b>Tip:</b> Click a column heading to sort the records. Click again to reverse the order, and a third time to clear the sort.</span>
+    </div>
+
     ${content}
   `;
 }
